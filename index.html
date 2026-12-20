@@ -513,7 +513,7 @@
       const MAX_GUARDS = 12;
       const GUARD_RADIUS = 0.28;
       const PATH_CACHE_TTL = 0.14;
-      const MAX_PATH_NODES = 650;
+      const MAX_PATH_NODES = Infinity; // no cap: guards always find the full route
       const GUARD_NOTICE_TIME = 0.25;
       const BACKSTAB_RANGE = 1.45;
       const STUN_DURATION = 4.2;
@@ -538,7 +538,7 @@
       const BOSS_SHIELD_TIME = 2.2;
       GUARD_KINDS.boss1 = { color: '#ff7a3c', letter: 'J', speed: 0.85, stun: 0.45, sight: 10,  fov: FOV * 1.25,   boss: true, hp: 3, rageHp: 1, title: 'JUGGERNAUT' };
       GUARD_KINDS.boss2 = { color: '#37e08a', letter: 'Q', speed: 0.95, stun: 0.45, sight: 15,  fov: Math.PI / 9,  boss: true, hp: 4, rageHp: 2, title: 'RICOCHET QUEEN' };
-      GUARD_KINDS.boss3 = { color: '#c77dff', letter: 'D', speed: 1.0,  stun: 0.45, sight: 14,  fov: Math.PI * 0.55, boss: true, hp: 6, rageHp: 3, title: 'THE DIRECTOR', radius: 0.95 };
+      GUARD_KINDS.boss3 = { color: '#c77dff', letter: 'D', speed: 1.0,  stun: 0.45, sight: 14,  fov: Math.PI * 0.55, boss: true, hp: 6, rageHp: 3, title: 'THE DIRECTOR', radius: 0.75 };
 
       // Nerfed shotgun from 5 pellets to 3 pellets per shot
       const SHOTGUN_PELLETS = 3;
@@ -663,7 +663,7 @@
       const isGuardWalkable = (x, y) => {
         if (!inBounds(x, y)) return false;
         const t = grid[idx(x, y)];
-        return t !== WALL && t !== HOLE && t !== GLASS && t !== BUSH;
+        return t !== WALL && t !== HOLE && t !== GLASS; // guards may walk through bushes
       };
       const blocksSight = (x, y) => !inBounds(x, y) || grid[idx(x, y)] === WALL;
       const blocksBullet = (x, y) => {
@@ -1909,7 +1909,7 @@
         return { dist, prev };
       }
 
-      function findPathFast(g, tx, ty, force = false) {
+      function findPathFast(g, tx, ty, force = false, fullSearch = false) {
         const sx = Math.floor(g.x);
         const sy = Math.floor(g.y);
         if (!isGuardWalkable(sx, sy)) return [];
@@ -1950,7 +1950,7 @@
         let bestNode = startIdx;
         let bestH = h(sx, sy);
 
-        while (open.length > 0 && expanded < MAX_PATH_NODES) {
+        while (open.length > 0 && (fullSearch || expanded < MAX_PATH_NODES)) {
           let bestPos = 0;
           let current = open[0];
           let currentF = fScore[current];
@@ -2002,6 +2002,33 @@
         return path;
       }
 
+      // Nearest cell (by walking distance) a guard can actually reach that has a clear shot at the player.
+      // Used when the player is visible through glass: walk to a firing position instead of to the player's own cell,
+      // which may be sealed off from guards (glass box, bush-only entrance, ...).
+      function findShootingSpot(g) {
+        const sx = Math.floor(g.x), sy = Math.floor(g.y);
+        if (!isGuardWalkable(sx, sy)) return null;
+        const maxD = (g.kind === 'shotgun' || g.kind === 'boss1') ? SHOTGUN_RANGE * 0.85 : GUARD_MAX_RANGE;
+        const seen = new Uint8Array(COLS * ROWS);
+        const queue = [idx(sx, sy)];
+        seen[queue[0]] = 1;
+        for (let qi = 0; qi < queue.length; qi++) {
+          const cur = queue[qi];
+          const cx = cur % COLS, cy = (cur - cx) / COLS;
+          const mx = cx + 0.5, my = cy + 0.5;
+          if (Math.hypot(player.x - mx, player.y - my) <= maxD && hasShotLineOfSight(mx, my, player.x, player.y) && canPlayerOccupy(mx, my, GUARD_RADIUS)) return [cx, cy];
+          for (const [dx, dy] of DIRS4) {
+            const nx = cx + dx, ny = cy + dy;
+            if (!isGuardWalkable(nx, ny)) continue;
+            const ni = idx(nx, ny);
+            if (seen[ni]) continue;
+            seen[ni] = 1;
+            queue.push(ni);
+          }
+        }
+        return null;
+      }
+
       function findNearestWalkable(tx, ty) {
         if (isGuardWalkable(tx, ty)) return [tx, ty];
         for (let r = 1; r <= 8; r++) {
@@ -2025,7 +2052,7 @@
       function ejectGuardFromBush(g, dt = 0.016) {
         const gx = Math.floor(g.x);
         const gy = Math.floor(g.y);
-        const onBush = inBounds(gx, gy) && grid[idx(gx, gy)] === BUSH;
+        const onBush = false; // bushes are walkable for guards now; only unstick guards that are inside solid tiles
         const blocked = !isGuardWalkable(gx, gy) || !canPlayerOccupy(g.x, g.y, GUARD_RADIUS);
         if (!onBush && !blocked) return;
 
@@ -2059,7 +2086,7 @@
 
         const ngX = Math.floor(g.x);
         const ngY = Math.floor(g.y);
-        if ((inBounds(ngX, ngY) && grid[idx(ngX, ngY)] === BUSH) || !isGuardWalkable(ngX, ngY) || !canPlayerOccupy(g.x, g.y, GUARD_RADIUS)) {
+        if (!isGuardWalkable(ngX, ngY) || !canPlayerOccupy(g.x, g.y, GUARD_RADIUS)) {
           const safe = findNearestWalkable(ngX, ngY);
           if (safe) { g.x = safe[0] + 0.5; g.y = safe[1] + 0.5; }
         }
@@ -2804,6 +2831,32 @@
 
       // Guards are solid: they can't overlap each other. Big bosses push small guards instead of being pushed,
       // stunned guards are heavy, and a dashing boss barrels through.
+      // Two guards meeting head-on in a 1-wide hallway would shove each other back forever. When that happens (and neither
+      // is fighting) they simply swap their destinations, so each turns round and carries on with the other's job.
+      // If that doesn't clear the jam they ghost through each other as a last resort.
+      const guardPairOverlap = new Map();
+      const GOAL_FIELDS = ['state', 'alertT', 'target', 'path', 'repath', 'pathCacheKey', 'pathCacheTime', 'lastSeen', 'lastSeenTime', 'focus',
+        'sweeping', 'arrived', 'lookTimer', 'lookAngle', 'rushDone', 'rushStay', 'rushHold', 'rushSpot', 'rushIdx', 'bushTarget', 'bushShotsLeft'];
+      function guardIntentDir(g) {
+        let wx = null, wy = null;
+        if (g.path && g.path.length) { wx = g.path[0][0] + 0.5; wy = g.path[0][1] + 0.5; }
+        else if (g.target) { wx = g.target[0] + 0.5; wy = g.target[1] + 0.5; }
+        else if (g.lastSeen) { wx = g.lastSeen.x; wy = g.lastSeen.y; }
+        if (wx === null) return null;
+        const l = Math.hypot(wx - g.x, wy - g.y);
+        return l > 0.05 ? [(wx - g.x) / l, (wy - g.y) / l] : null;
+      }
+      function trySwapGoals(a, b, nx, ny) {
+        const calm = g => !isBig(g) && !g.boss && !g.sees && !g.windingUp && !g.dead && (g.stunTimer || 0) <= 0 && !g.spawnT
+          && g.state !== 'chase' && !(g.alertT > 0) && !(g.lureT > 0); // aggroed guards never swap their target
+        if (!calm(a) || !calm(b)) return false;
+        const ia = guardIntentDir(a), ib = guardIntentDir(b);
+        if (!ia || !ib) return false;
+        if (ia[0] * nx + ia[1] * ny < 0.3 || -(ib[0] * nx + ib[1] * ny) < 0.3) return false; // not heading at each other
+        for (const f of GOAL_FIELDS) { const tmp = a[f]; a[f] = b[f]; b[f] = tmp; }
+        a.vx = 0; a.vy = 0; b.vx = 0; b.vy = 0;
+        return true;
+      }
       function separateGuards() {
         const weight = g => (isBig(g) ? 0 : ((g.stunTimer || 0) > 0 ? 0.35 : 1));
         const nudge = (g, dx, dy) => {
@@ -2822,6 +2875,15 @@
               const minD = ra + rb + 0.02;
               let dx = b.x - a.x, dy = b.y - a.y;
               let d = Math.hypot(dx, dy);
+              const pairKey = a.seed * 4096 + b.seed;
+              if (d >= minD + 0.35) { guardPairOverlap.delete(pairKey); continue; }
+              let jam = guardPairOverlap.get(pairKey);
+              if (d < minD && (!jam || jam.t > simTime)) { jam = { t: simTime, swapped: false }; guardPairOverlap.set(pairKey, jam); }
+              if (jam) {
+                const age = simTime - jam.t;
+                if (!jam.swapped && age > 0.12 && d > 1e-4 && trySwapGoals(a, b, dx / d, dy / d)) { jam.swapped = true; jam.t = simTime; }
+                else if (age > ((a.state === 'chase' || b.state === 'chase' || a.alertT > 0 || b.alertT > 0) ? 0.25 : 0.7)) continue; // can't swap (aggroed) or it didn't help: pass through each other
+              }
               if (d >= minD) continue;
               if (d < 1e-4) { const t = (i * 7 + j) * 2.4; dx = Math.cos(t); dy = Math.sin(t); d = 1; }
               const nx = dx / d, ny = dy / d, ov = minD - Math.hypot(b.x - a.x, b.y - a.y);
@@ -3362,6 +3424,11 @@
           dy += dx * sway;
         }
 
+        // Guard-to-guard avoidance is collected separately so a crowd (e.g. many guards in one hallway) can never
+        // out-push the guard's own goal direction and shove it backwards: that made packs jam and get stuck.
+        const gLen0 = Math.hypot(dx, dy) || 1;
+        const gdx = dx / gLen0, gdy = dy / gLen0;
+        let sepX = 0, sepY = 0;
         for (const other of guards) {
           if (other === g || other.dead) continue;
           const sx = g.x - other.x;
@@ -3369,8 +3436,8 @@
           const sDist = Math.hypot(sx, sy);
           if (sDist > 0.001 && sDist < 1.0) {
             const push = (1.0 - sDist) / 1.0;
-            dx += (sx / sDist) * push * 0.85;
-            dy += (sy / sDist) * push * 0.85;
+            sepX += (sx / sDist) * push * 0.85;
+            sepY += (sy / sDist) * push * 0.85;
           }
           // aware of a guard blocking the way: sidestep around it instead of walking into it
           const vSp = Math.hypot(g.vx, g.vy);
@@ -3378,10 +3445,18 @@
             const ahead = -(sx * g.vx + sy * g.vy) / (sDist * vSp);
             if (ahead > 0.35) {
               const side = (-g.vy * sx + g.vx * sy) >= 0 ? 1 : -1;
-              dx += (-g.vy / vSp) * side * 0.7 * ahead;
-              dy += (g.vx / vSp) * side * 0.7 * ahead;
+              sepX += (-g.vy / vSp) * side * 0.7 * ahead;
+              sepY += (g.vx / vSp) * side * 0.7 * ahead;
             }
           }
+        }
+
+        {
+          const along = sepX * gdx + sepY * gdy;
+          if (along < 0) { sepX -= along * gdx; sepY -= along * gdy; } // never push against the direction of travel
+          const sLen = Math.hypot(sepX, sepY);
+          if (sLen > 0.5) { sepX *= 0.5 / sLen; sepY *= 0.5 / sLen; }
+          dx += sepX; dy += sepY;
         }
 
         const feelAngles = [-0.6, 0.6, -1.15, 1.15];
@@ -3629,8 +3704,13 @@
               g.witnessedBushes[bushKey] = simTime + ALERT_TIME * 1.4;
             }
           }
-          const rawSees = canSeePlayer(g);
-          if (rawSees && (g.stunTimer || 0) <= 0) {
+          // Bumping into the player (e.g. walking into a bush they hide in) aggroes the guard instantly
+          const bump = (g.stunTimer || 0) <= 0 && !g.spawnT && Math.hypot(player.x - g.x, player.y - g.y) < GUARD_RADIUS + 0.3;
+          const rawSees = bump || canSeePlayer(g);
+          if (bump) {
+            g.noticeTimer = GUARD_NOTICE_TIME * (g.noticeMul || 1);
+            g.sees = true;
+          } else if (rawSees && (g.stunTimer || 0) <= 0) {
             if (g.state === 'chase' || prevSees) {
               g.noticeTimer = GUARD_NOTICE_TIME * (g.noticeMul || 1);
               g.sees = true;
@@ -3918,8 +3998,15 @@
             }
           } else {
             let goal = g.lastSeen || null;
+            // Player visible but not shootable from here (behind glass): walk to the nearest reachable firing position
+            let shootSpot = null;
+            if (sees && !g.sweeping) {
+              if (!g.spotT || simTime - g.spotT > 0.2) { g.spotT = simTime; g.spot = findShootingSpot(g); }
+              shootSpot = g.spot;
+              if (shootSpot) goal = { x: shootSpot[0] + 0.5, y: shootSpot[1] + 0.5 };
+            }
             // Lead the target: if the player ran off, head for where they were going, not just where they were
-            if (goal && g.focus && !g.sweeping) {
+            if (goal && g.focus && !g.sweeping && !shootSpot) {
               const age = Math.min(0.9, Math.max(0, simTime - (g.focus.t || simTime)) + 0.5);
               const lx = goal.x + (g.focus.vx || 0) * age, ly = goal.y + (g.focus.vy || 0) * age;
               if (isGuardWalkable(Math.floor(lx), Math.floor(ly)) && hasLineOfSight(goal.x, goal.y, lx, ly)) goal = { x: lx, y: ly };
