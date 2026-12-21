@@ -3522,12 +3522,22 @@
       // place pickups randomly, and actively patrol around them (baiting/chasing the player if provoked,
       // then returning to guard their pickup).
       function pickRandomDeliverySpot(origin) {
+        const activePickups = pickups.filter(p => !p.collected);
         for (let attempt = 0; attempt < 60; attempt++) {
           const cx = 1 + Math.floor(Math.random() * (COLS - 2));
           const cy = 1 + Math.floor(Math.random() * (ROWS - 2));
           if (!isGuardWalkable(cx, cy) || !canPlayerOccupy(cx + 0.5, cy + 0.5, GUARD_RADIUS)) continue;
-          if (origin && Math.hypot(cx + 0.5 - origin.x, cy + 0.5 - origin.y) < 5) continue;
-          if (pickups.some(p => !p.collected && Math.hypot(p.x - cx, p.y - cy) < 2.2)) continue;
+          if (origin) {
+            const odx = cx + 0.5 - origin.x, ody = cy + 0.5 - origin.y;
+            if (odx * odx + ody * ody < 25) continue;
+          }
+          let tooClose = false;
+          for (let i = 0; i < activePickups.length; i++) {
+            const p = activePickups[i];
+            const pdx = p.x - cx, pdy = p.y - cy;
+            if (pdx * pdx + pdy * pdy < 4.84) { tooClose = true; break; }
+          }
+          if (tooClose) continue;
           return { x: cx, y: cy };
         }
         const fallback = findNearestWalkable(
@@ -3573,7 +3583,8 @@
           m.guardOrbitAng = Math.random() * Math.PI * 2;
           m.chaseLostT = 0;
           m.returningToPost = false;
-          m.path = findPathFast(m, m.deliveryTarget.x, m.deliveryTarget.y, true) || [];
+          m.path = [];
+          m.repath = 0.06 * k; // stagger pathfinding across frames to avoid summon lag spike
           m.facing = Math.atan2(m.deliveryTarget.y + 0.5 - m.y, m.deliveryTarget.x + 0.5 - m.x);
           guards.push(m);
           fx.push({ kind: 'summon', x: m.x, y: m.y, t: 0, dur: 0.65 });
@@ -5612,7 +5623,7 @@
       // =========================================================================
       // Auto-Play AI & Auto-Test Benchmark
       // =========================================================================
-      const AUTO_TEST_BATCH_STEPS = 48;
+      const AUTO_TEST_BATCH_STEPS = 120;
       const AUTO_TEST_FRAME_BUDGET_MS = 28;
       const AUTO_TEST_MAX_SIM_TIME = 120;
       const ap = { path: [], timer: 0, action: '', wait: 0, goal: null, restart: 0, hide: -1, lastPos: { x: 0, y: 0 }, stuckAcc: 0, blacklist: new Map() };
@@ -6848,7 +6859,7 @@
 
       function update(dt) {
         if (bench.active && simOn()) {
-          const batchDt = Math.min(0.05, dt || 0.016);
+          const batchDt = 0.05;
           const frameStart = performance.now();
           let steps = 0;
           while (steps < AUTO_TEST_BATCH_STEPS && bench.active) {
@@ -6879,7 +6890,7 @@
         if (autoPlay) {
           // Campaign auto-play matches auto-test batch speed; normal auto-play in Edit mode stays slow (1x)
           if (campaign.active && campaign.auto && codeOK && campaign.fast) {
-            const batchDt = Math.min(0.05, dt || 0.016);
+            const batchDt = 0.05;
             const frameStart = performance.now();
             let steps = 0;
             while (steps < AUTO_TEST_BATCH_STEPS && gameState === 'playing') {
