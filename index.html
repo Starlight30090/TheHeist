@@ -572,7 +572,7 @@
       const HOMING_SPEED = 5.6, HOMING_TURN = 1.7, HOMING_LIFE = 4.2, HOMING_GRACE = 0.35, HOMING_SENSE = 9; // slower than a bullet, limited turn rate, only steers while it can see you
       const SNIPER_LOCK_TIME = 0.7, SNIPER_COOLDOWN = 2.8, SNIPER_HIT_R = 0.3, SNIPER_MAX_RANGE = 40;           // laser locks 0.5s before the shot
       const GRENADE_FLIGHT = 0.45, GRENADE_FUSE = 1.1, GRENADE_RADIUS = 1.9, GRENADE_COOLDOWN = 3.4, GRENADE_MAX = 11;
-      GUARD_KINDS.boss3 = { color: '#c77dff', letter: 'D', speed: 1.0,  stun: 0.45, sight: 14,  fov: Math.PI * 0.55, boss: true, hp: 6, rageHp: 3, title: 'THE DIRECTOR', radius: 0.75, minionKind: null };
+      GUARD_KINDS.boss3 = { color: '#c77dff', letter: 'D', speed: 1.0,  stun: 0.45, sight: 14,  fov: Math.PI * 0.55, boss: true, hp: 6, rageHp: 3, title: 'THE DIRECTOR', radius: 0.42, minionKind: null };
 
       // 9 Campaign Mini-Bosses (every 5 levels: 5, 10, 15, 20, 25, 30, 35, 40, 45), each based on a standard enemy type
       GUARD_KINDS.mb_guard    = { color: '#1ad6c8', letter: 'W', speed: 0.95, stun: 0.5, sight: 11, fov: FOV * 1.25,     boss: true, hp: 3, rageHp: 1, title: 'THE WARDEN',       radius: 0.52, minionKind: null,       baseKind: 'guard' };
@@ -8769,7 +8769,7 @@
         if (k === 'e' && simOn() && !autoPlay) deploySoundMaker();
         if (k === 'r' && simOn()) resetRun();
         if (k === 'n' && campaign.active && gameState === 'won' && campaign.level < CAMPAIGN_SIZE) startCampaignLevel(campaign.level + 1);
-        if (k === 'n' && freePlay && gameState === 'won' && simOn()) newFreeMap();
+        if (k === 'n' && freePlay && gameState !== 'playing' && simOn()) newFreeMap();
       });
       window.addEventListener('keyup', evt => { keys[evt.key.toLowerCase()] = false; });
 
@@ -9214,7 +9214,7 @@
         if (endWait < 36) return; // ~0.6s so the final moment is visible
         if (!endPanel.classList.contains('show')) {
           const won = gameState === 'won';
-          const hasNext = won && ((campaign.active && campaign.level < CAMPAIGN_SIZE) || freePlay);
+          const hasNext = (won && campaign.active && campaign.level < CAMPAIGN_SIZE) || freePlay;
           endNext.innerHTML = T(freePlay ? 'New random map \u25B6' : 'Next level \u25B6');
           endPanel.className = 'show ' + (won ? 'won' : 'lost');
           endTitle.textContent = T(won ? (freePlay ? 'Map cleared' : (campaign.active && campaign.level >= CAMPAIGN_SIZE ? 'Campaign complete!' : 'Mission complete')) : 'Busted!');
@@ -9996,6 +9996,11 @@
         lastTs = ts;
         try {
           update(dt);
+        } catch (err) {
+          console.error('Update error:', err);
+          if (bench.active) finalizeBenchRun('timeout');
+        }
+        try {
           if (menuOpen) { updateMobileUI(); requestAnimationFrame(loop); return; }
           ctx.setTransform(1, 0, 0, 1, 0, 0);
           updateCamera(dt);
@@ -10013,8 +10018,7 @@
           drawAutoOverlay();
           updateMobileUI();
         } catch (err) {
-          console.error('Game loop error:', err);
-          if (bench.active) finalizeBenchRun('timeout');
+          console.error('Render error:', err);
         }
         requestAnimationFrame(loop);
       }
