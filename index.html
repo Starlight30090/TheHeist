@@ -153,8 +153,12 @@
     #mainMenu .mmBtn.active { border-color: #6b93ff; color: #cfe0ff; }
     #campaignPanel { border-radius: 18px !important; background: linear-gradient(180deg,#18213a,#111827) !important; border: 1px solid #3b4a72 !important; box-shadow: 0 24px 70px rgba(0,0,0,.7); padding: 16px 18px !important; }
     #campTitle { font-size: 18px; letter-spacing: .22em; text-transform: uppercase; }
-    #campGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; width: 100%; max-width: 780px; }
+    #campGrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 780px; }
+    @media (max-width: 640px) { #campGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; } }
     #campGrid button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; line-height: 1.1; min-height: 58px; justify-content: center; border-radius: 12px !important; }
+    #campPager button { min-height: 30px; padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; border: 1px solid #34405c; background: #1e2638; color: #dfe8ff; cursor: pointer; }
+    #campPager button.active { background: #3b6ef5; border-color: #9bb8ff; color: #fff; }
+    #campPager button:disabled { opacity: 0.45; cursor: not-allowed; }
     #campGrid button .num { font-size: 18px; font-weight: 800; }
     #campGrid button .nm { font-size: 9px; font-weight: 600; opacity: .8; max-width: 100%; padding: 0 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .02em; }
     #campGrid button .tag { position: absolute; top: 3px; right: 5px; font-size: 10px; }
@@ -356,7 +360,8 @@
       <button id="btnCampUnlock" class="px-2.5 py-1 rounded-md text-xs bg-[#1e2638] border border-[#34405c] hover:bg-[#29344d] transition">Unlock all</button>
       <button id="btnCampReset" class="px-2.5 py-1 rounded-md text-xs bg-[#3a1d22] border border-[#8a3a46] text-[#ffd0d6] hover:bg-[#4b252b] transition">Reset progress</button>
     </div>
-    <div id="campGrid" class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-2 w-full max-w-3xl"></div>
+    <div id="campGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-2 w-full max-w-3xl"></div>
+    <div id="campPager" class="flex flex-wrap items-center justify-center gap-1.5 mt-2 w-full max-w-3xl"></div>
   </div></div>
 
   <div id="palette" class="hidden flex-wrap items-center justify-center gap-1.5 mb-2.5 w-full max-w-4xl">
@@ -2232,6 +2237,523 @@
           const specials = guardStarts.filter(gs => gs.kind).length;
           const bigs = pickupStarts.filter(q => q.big).length;
           setStatus(`Generated smart map: ${rooms.length} rooms, ${pickupStarts.length} pickups (${bigs} big), ${guardStarts.length} guards (${specials} special).`);
+        }
+      }
+
+      // =========================================================================
+      // Stealth Heist Map Generator (from Stealth_Heist_Map_Building_Guide.md)
+      // =========================================================================
+      function hashSeedFNV(str) {
+        let h = 2166136261 >>> 0;
+        const s = String(str);
+        for (let i = 0; i < s.length; i++) {
+          h ^= s.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        return h >>> 0;
+      }
+
+      function generateStealthHeistMap(opts = {}) {
+        const cols = opts.cols || COLS || 40;
+        const rows = opts.rows || ROWS || 26;
+        setWorld(cols, rows);
+        const sc = (COLS * ROWS) / (40 * 26);
+        const seedStr = opts.seed != null ? String(opts.seed) : String(Math.floor(Math.random() * 1e9));
+        const rng = mulberry32(hashSeedFNV(seedStr));
+        const randInt = (a, b) => a + Math.floor(rng() * (b - a + 1));
+        const interiorRate = opts.interior != null ? opts.interior : 0.55;
+        const doorsMode = opts.doors != null ? opts.doors : 'auto';
+
+        const g = new Uint8Array(COLS * ROWS).fill(WALL);
+        const isWalk = t => t === FLOOR || t === DOOR || t === BUSH || t === EXIT;
+        const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+        const rooms = [];
+        const windowSet = new Set();
+        const nestedWallBoxes = [];
+        const interiorSet = new Set();
+
+        const carveRect = (x, y, w, h) => {
+          for (let yy = y; yy < y + h; yy++) {
+            for (let xx = x; xx < x + w; xx++) {
+              if (xx > 0 && yy > 0 && xx < COLS - 1 && yy < ROWS - 1) {
+                g[idx(xx, yy)] = FLOOR;
+              }
+            }
+          }
+        };
+
+        const overlaps = (x, y, w, h, pad = 1) => rooms.some(r =>
+          x < r.x + r.w + pad && x + w + pad > r.x &&
+          y < r.y + r.h + pad && y + h + pad > r.y
+        );
+
+        const pushRoom = (x, y, w, h, extra = {}) => {
+          const rm = {
+            x, y, w, h,
+            cx: Math.floor(x + w / 2),
+            cy: Math.floor(y + h / 2),
+            big: !!extra.big,
+            arm: !!extra.arm,
+            cluster: !!extra.cluster,
+            nested: !!extra.nested,
+            hasInterior: false
+          };
+          rooms.push(rm);
+          carveRect(x, y, w, h);
+          return rm;
+        };
+
+        // Step 1: Big Rooms, Multi-Rectangles & Clusters
+        const slots = Math.max(3, Math.ceil(2 * sc));
+        const bigCap = sc > 1.6 ? 2 : 3;
+        let bigs = 0, clusters = 0;
+        for (let s = 0; s < slots; s++) {
+          const pBig = 0.30 * Math.pow(0.5, bigs);
+          if (bigs < bigCap && rng() < pBig) {
+            if (rng() < 0.5) {
+              // Multi-rectangle hall (L, T, +)
+              const bw = clamp(randInt(6, 10), 5, COLS - 6);
+              const bh = clamp(randInt(5, 8), 4, ROWS - 6);
+              let placed = false;
+              for (let t = 0; t < 40; t++) {
+                const bx = randInt(2, Math.max(2, COLS - bw - 3));
+                const by = randInt(2, Math.max(2, ROWS - bh - 3));
+                if (!overlaps(bx, by, bw, bh, 2)) {
+                  const base = pushRoom(bx, by, bw, bh, { big: true });
+                  const sides = ['N', 'S', 'E', 'W'].sort(() => rng() - 0.5);
+                  const arms = randInt(1, 2);
+                  for (let a = 0; a < arms; a++) {
+                    const side = sides[a];
+                    const aw = clamp(randInt(4, 7), 3, Math.max(3, COLS - 6));
+                    const ah = clamp(randInt(3, 6), 3, Math.max(3, ROWS - 6));
+                    let ax = bx, ay = by;
+                    if (side === 'N') { ax = clamp(bx + randInt(0, Math.max(0, bw - 3)), 2, COLS - aw - 2); ay = by - ah; }
+                    else if (side === 'S') { ax = clamp(bx + randInt(0, Math.max(0, bw - 3)), 2, COLS - aw - 2); ay = by + bh; }
+                    else if (side === 'W') { ax = bx - aw; ay = clamp(by + randInt(0, Math.max(0, bh - 3)), 2, ROWS - ah - 2); }
+                    else { ax = bx + bw; ay = clamp(by + randInt(0, Math.max(0, bh - 3)), 2, ROWS - ah - 2); }
+                    if (ax >= 2 && ay >= 2 && ax + aw <= COLS - 2 && ay + ah <= ROWS - 2 && !overlaps(ax, ay, aw, ah, 0)) {
+                      pushRoom(ax, ay, aw, ah, { big: true, arm: true });
+                      // Ensure wide overlap connection
+                      if (side === 'N' || side === 'S') {
+                        const oy = side === 'N' ? by - 1 : by + bh;
+                        const ox0 = Math.max(bx, ax), ox1 = Math.min(bx + bw - 1, ax + aw - 1);
+                        for (let xx = ox0; xx <= ox1; xx++) if (oy > 0 && oy < ROWS - 1) g[idx(xx, oy)] = FLOOR;
+                      } else {
+                        const ox = side === 'W' ? bx - 1 : bx + bw;
+                        const oy0 = Math.max(by, ay), oy1 = Math.min(by + bh - 1, ay + ah - 1);
+                        for (let yy = oy0; yy <= oy1; yy++) if (ox > 0 && ox < COLS - 1) g[idx(ox, yy)] = FLOOR;
+                      }
+                    }
+                  }
+                  placed = true;
+                  bigs++;
+                  break;
+                }
+              }
+              if (placed) continue;
+            } else {
+              // Single large rectangle (10-16 x 8-12)
+              const bw = clamp(randInt(10, 16), 6, COLS - 6);
+              const bh = clamp(randInt(8, 12), 5, ROWS - 6);
+              for (let t = 0; t < 40; t++) {
+                const bx = randInt(2, Math.max(2, COLS - bw - 3));
+                const by = randInt(2, Math.max(2, ROWS - bh - 3));
+                if (!overlaps(bx, by, bw, bh, 2)) {
+                  pushRoom(bx, by, bw, bh, { big: true });
+                  bigs++;
+                  break;
+                }
+              }
+              continue;
+            }
+          }
+          // Room cluster: 2-4 rooms separated by 1-tile walls with a punched doorway
+          const pCl = 0.25 * Math.pow(0.5, clusters);
+          if (rng() < pCl) {
+            const cw = randInt(5, 8), ch = randInt(4, 6);
+            const sx = randInt(2, Math.max(2, COLS - cw - 3));
+            const sy = randInt(2, Math.max(2, ROWS - ch - 3));
+            if (!overlaps(sx, sy, cw, ch, 1)) {
+              let last = pushRoom(sx, sy, cw, ch, { cluster: true });
+              const count = randInt(2, 4);
+              for (let c = 1; c < count; c++) {
+                const nw = randInt(5, 8), nh = randInt(4, 6);
+                const dir = ['E', 'W', 'S', 'N'][randInt(0, 3)];
+                let nx = last.x, ny = last.y;
+                if (dir === 'E') nx = last.x + last.w + 1;
+                else if (dir === 'W') nx = last.x - nw - 1;
+                else if (dir === 'S') ny = last.y + last.h + 1;
+                else ny = last.y - nh - 1;
+                if (nx >= 2 && ny >= 2 && nx + nw <= COLS - 2 && ny + nh <= ROWS - 2 && !overlaps(nx, ny, nw, nh, 0)) {
+                  const next = pushRoom(nx, ny, nw, nh, { cluster: true });
+                  if (dir === 'E' || dir === 'W') {
+                    const wx = dir === 'E' ? last.x + last.w : last.x - 1;
+                    const y0 = Math.max(last.y, next.y), y1 = Math.min(last.y + last.h - 1, next.y + next.h - 1);
+                    if (y1 >= y0) {
+                      const wy = randInt(y0, y1);
+                      g[idx(wx, wy)] = FLOOR;
+                      windowSet.add(idx(wx, wy));
+                    }
+                  } else {
+                    const wy = dir === 'S' ? last.y + last.h : last.y - 1;
+                    const x0 = Math.max(last.x, next.x), x1 = Math.min(last.x + last.w - 1, next.x + next.w - 1);
+                    if (x1 >= x0) {
+                      const wx = randInt(x0, x1);
+                      g[idx(wx, wy)] = FLOOR;
+                      windowSet.add(idx(wx, wy));
+                    }
+                  }
+                  last = next;
+                }
+              }
+              clusters++;
+            }
+          }
+        }
+
+        // Step 2: Ordinary Rooms & Corridors
+        const targetRooms = Math.max(6, Math.round(11 * sc));
+        let tries = 0;
+        while (rooms.filter(r => !r.arm).length < targetRooms && tries < 260) {
+          tries++;
+          const w = randInt(5, 9), h = randInt(4, 7);
+          const x = randInt(2, Math.max(2, COLS - w - 3));
+          const y = randInt(2, Math.max(2, ROWS - h - 3));
+          if (!overlaps(x, y, w, h, 1)) pushRoom(x, y, w, h);
+        }
+        if (rooms.length === 0) pushRoom(2, 2, 7, 5);
+
+        rooms.sort((a, b) => (a.cx + a.cy) - (b.cx + b.cy));
+
+        const carveCorridor = (x0, y0, x1, y1, wide) => {
+          let x = x0, y = y0;
+          const horizFirst = rng() < 0.5;
+          const stepH = () => {
+            while (x !== x1) {
+              if (x > 0 && y > 0 && x < COLS - 1 && y < ROWS - 1) g[idx(x, y)] = FLOOR;
+              if (wide && y + 1 < ROWS - 1) g[idx(x, y + 1)] = FLOOR;
+              x += x < x1 ? 1 : -1;
+            }
+          };
+          const stepV = () => {
+            while (y !== y1) {
+              if (x > 0 && y > 0 && x < COLS - 1 && y < ROWS - 1) g[idx(x, y)] = FLOOR;
+              if (wide && x + 1 < COLS - 1) g[idx(x + 1, y)] = FLOOR;
+              y += y < y1 ? 1 : -1;
+            }
+          };
+          if (horizFirst) { stepH(); stepV(); } else { stepV(); stepH(); }
+          if (x > 0 && y > 0 && x < COLS - 1 && y < ROWS - 1) g[idx(x, y)] = FLOOR;
+        };
+
+        // Spanning chain
+        for (let i = 1; i < rooms.length; i++) {
+          const a = rooms[i - 1], b = rooms[i];
+          const md = Math.abs(a.cx - b.cx) + Math.abs(a.cy - b.cy);
+          carveCorridor(a.cx, a.cy, b.cx, b.cy, md <= 11 && rng() < 0.35);
+        }
+        // Loops & nearby shortcuts
+        for (let i = 0; i < rooms.length; i++) {
+          for (let j = i + 2; j < rooms.length; j++) {
+            const a = rooms[i], b = rooms[j];
+            const d = Math.hypot(a.cx - b.cx, a.cy - b.cy);
+            if ((d >= 8 && d <= 16 && rng() < 0.22) || rng() < 0.04) {
+              carveCorridor(a.cx, a.cy, b.cx, b.cy, false);
+            }
+          }
+        }
+
+        // Enforce 1-tile WALL border
+        for (let x = 0; x < COLS; x++) { g[idx(x, 0)] = WALL; g[idx(x, ROWS - 1)] = WALL; }
+        for (let y = 0; y < ROWS; y++) { g[idx(0, y)] = WALL; g[idx(COLS - 1, y)] = WALL; }
+
+        // Step 3: Spawn Protection & BFS Reachability Helper
+        playerStart = { x: rooms[0].cx, y: rooms[0].cy };
+        g[idx(playerStart.x, playerStart.y)] = FLOOR;
+
+        const computeBfs = () => {
+          const dist = new Int32Array(COLS * ROWS).fill(-1);
+          const parent = new Int32Array(COLS * ROWS).fill(-1);
+          const si = idx(playerStart.x, playerStart.y);
+          dist[si] = 0;
+          const q = [si];
+          let head = 0;
+          while (head < q.length) {
+            const cur = q[head++];
+            const cx = cur % COLS, cy = (cur - cx) / COLS;
+            for (const [dx, dy] of DIRS4) {
+              const nx = cx + dx, ny = cy + dy;
+              if (nx <= 0 || ny <= 0 || nx >= COLS - 1 || ny >= ROWS - 1) continue;
+              const ni = idx(nx, ny);
+              if (dist[ni] === -1 && isWalk(g[ni])) {
+                dist[ni] = dist[cur] + 1;
+                parent[ni] = cur;
+                q.push(ni);
+              }
+            }
+          }
+          return { dist, parent, reached: q.length };
+        };
+
+        const countWalkable = () => {
+          let c = 0;
+          for (let i = 0; i < g.length; i++) if (isWalk(g[i])) c++;
+          return c;
+        };
+
+        const allReachable = () => {
+          const { reached } = computeBfs();
+          return reached === countWalkable();
+        };
+
+        // Step 4: Nested Chambers inside big rooms
+        for (const r of rooms) {
+          if (!r.big || r.arm || r.w < 9 || r.h < 7) continue;
+          const placed = [];
+          for (let c = 0; c < 3; c++) {
+            const cw = randInt(3, Math.min(5, r.w - 4));
+            const ch = randInt(3, Math.min(4, r.h - 4));
+            const cx = randInt(r.x + 2, r.x + r.w - cw - 2);
+            const cy = randInt(r.y + 2, r.y + r.h - ch - 2);
+            if (placed.some(p => cx < p.x + p.w + 2 && cx + cw + 2 > p.x && cy < p.y + p.h + 2 && cy + ch + 2 > p.y)) continue;
+            if (playerStart.x >= cx - 1 && playerStart.x <= cx + cw && playerStart.y >= cy - 1 && playerStart.y <= cy + ch) continue;
+
+            const backup = [];
+            for (let yy = cy - 1; yy <= cy + ch; yy++) {
+              for (let xx = cx - 1; xx <= cx + cw; xx++) {
+                const isEdge = yy === cy - 1 || yy === cy + ch || xx === cx - 1 || xx === cx + cw;
+                if (isEdge) {
+                  const ii = idx(xx, yy);
+                  backup.push([ii, g[ii]]);
+                  g[ii] = WALL;
+                }
+              }
+            }
+            const doors = randInt(1, 4);
+            for (let d = 0; d < doors; d++) {
+              const side = randInt(0, 3);
+              let dx = cx, dy = cy;
+              if (side === 0) { dx = randInt(cx, cx + cw - 1); dy = cy - 1; }
+              else if (side === 1) { dx = randInt(cx, cx + cw - 1); dy = cy + ch; }
+              else if (side === 2) { dx = cx - 1; dy = randInt(cy, cy + ch - 1); }
+              else { dx = cx + cw; dy = randInt(cy, cy + ch - 1); }
+              g[idx(dx, dy)] = FLOOR;
+            }
+            if (allReachable()) {
+              placed.push({ x: cx, y: cy, w: cw, h: ch });
+              nestedWallBoxes.push({ x0: cx - 1, y0: cy - 1, x1: cx + cw, y1: cy + ch });
+            } else {
+              for (const [ii, val] of backup) g[ii] = val;
+            }
+          }
+        }
+
+        // Step 5: Symmetric Room Interiors
+        const shapes = ['dot', 'bar', 'par', 'cross', 'H', 'L4', 'pillars', 'L2', 'U', 'T', 'ring', 'X', 'diamond', 'E'];
+        for (const r of rooms) {
+          if (r.arm || r.w < 5 || r.h < 4) continue;
+          if (r === rooms[0]) continue;
+          if (rng() > interiorRate) continue;
+          const ix0 = r.x + 1, iy0 = r.y + 1, ix1 = r.x + r.w - 2, iy1 = r.y + r.h - 2;
+          const iw = ix1 - ix0 + 1, ih = iy1 - iy0 + 1;
+          if (iw < 2 || ih < 2) continue;
+          const shape = shapes[randInt(0, shapes.length - 1)];
+          const mx = Math.floor((ix0 + ix1) / 2), my = Math.floor((iy0 + iy1) / 2);
+          const pts = [];
+          const addPt = (x, y) => { if (x >= ix0 && x <= ix1 && y >= iy0 && y <= iy1) pts.push([x, y]); };
+          if (shape === 'dot') addPt(mx, my);
+          else if (shape === 'bar') { for (let x = ix0 + 1; x <= ix1 - 1; x++) addPt(x, my); }
+          else if (shape === 'par') { for (let y = iy0 + 1; y <= iy1 - 1; y++) { addPt(ix0 + 1, y); addPt(ix1 - 1, y); } }
+          else if (shape === 'cross') { addPt(mx, my); addPt(mx - 1, my); addPt(mx + 1, my); addPt(mx, my - 1); addPt(mx, my + 1); }
+          else if (shape === 'pillars' || shape === 'L4') { addPt(ix0 + 1, iy0 + 1); addPt(ix1 - 1, iy0 + 1); addPt(ix0 + 1, iy1 - 1); addPt(ix1 - 1, iy1 - 1); }
+          else if (shape === 'H') { for (let y = iy0; y <= iy1; y++) { addPt(ix0 + 1, y); addPt(ix1 - 1, y); } addPt(mx, my); }
+          else if (shape === 'L2') { addPt(ix0 + 1, iy0 + 1); addPt(ix1 - 1, iy1 - 1); }
+          else if (shape === 'X') { addPt(mx, my); addPt(mx - 1, my - 1); addPt(mx + 1, my - 1); addPt(mx - 1, my + 1); addPt(mx + 1, my + 1); }
+          else if (shape === 'diamond') { addPt(mx, iy0 + 1); addPt(mx, iy1 - 1); addPt(ix0 + 1, my); addPt(ix1 - 1, my); }
+          else { addPt(mx - 1, my); addPt(mx + 1, my); }
+
+          const backup = [];
+          for (const [px, py] of pts) {
+            if (px === playerStart.x && py === playerStart.y) continue;
+            const ii = idx(px, py);
+            if (g[ii] === FLOOR) { backup.push([ii, g[ii]]); g[ii] = WALL; }
+          }
+          if (backup.length && allReachable()) {
+            r.hasInterior = true;
+            for (const [ii] of backup) interiorSet.add(ii);
+          } else {
+            for (const [ii, val] of backup) g[ii] = val;
+          }
+        }
+
+        // Step 6: Bushes (Walkable Cover clumps of 2-4)
+        const bushCenters = [];
+        for (const r of rooms) {
+          if (r.big || r.arm || rng() > 0.45) continue;
+          const bx = randInt(r.x, r.x + r.w - 1);
+          const by = randInt(r.y, r.y + r.h - 1);
+          if (bx === playerStart.x && by === playerStart.y) continue;
+          if (bushCenters.some(b => Math.hypot(b.x - bx, b.y - by) < 6)) continue;
+          const size = randInt(2, 4);
+          let curX = bx, curY = by;
+          let placedAny = false;
+          for (let s = 0; s < size; s++) {
+            const ii = idx(curX, curY);
+            if (g[ii] === FLOOR && !interiorSet.has(ii) && !(curX === playerStart.x && curY === playerStart.y)) {
+              let walkN = 0;
+              for (const [dx, dy] of DIRS4) if (isWalk(g[idx(curX + dx, curY + dy)])) walkN++;
+              if (walkN >= 3) { g[ii] = BUSH; placedAny = true; }
+            }
+            const [dx, dy] = DIRS4[randInt(0, 3)];
+            const nx = clamp(curX + dx, r.x, r.x + r.w - 1);
+            const ny = clamp(curY + dy, r.y, r.y + r.h - 1);
+            curX = nx; curY = ny;
+          }
+          if (placedAny) bushCenters.push({ x: bx, y: by });
+        }
+
+        // Step 7: Glass & Hole Dividers
+        const dividerAxis = (x, y) => {
+          if (x <= 1 || y <= 1 || x >= COLS - 2 || y >= ROWS - 2) return null;
+          if (g[idx(x, y)] !== WALL) return null;
+          const wN = isWalk(g[idx(x, y - 1)]), wS = isWalk(g[idx(x, y + 1)]);
+          const wW = isWalk(g[idx(x - 1, y)]), wE = isWalk(g[idx(x + 1, y)]);
+          if (wN && wS && g[idx(x - 1, y)] === WALL && g[idx(x + 1, y)] === WALL) return 'h';
+          if (wW && wE && g[idx(x, y - 1)] === WALL && g[idx(x, y + 1)] === WALL) return 'v';
+          return null;
+        };
+        const spreadRun = (x, y, axis, tileType) => {
+          const dx = axis === 'h' ? 1 : 0, dy = axis === 'v' ? 1 : 0;
+          g[idx(x, y)] = tileType;
+          for (const sgn of [-1, 1]) {
+            let cx = x + dx * sgn, cy = y + dy * sgn;
+            while (dividerAxis(cx, cy) === axis) {
+              g[idx(cx, cy)] = tileType;
+              cx += dx * sgn; cy += dy * sgn;
+            }
+          }
+        };
+        for (let y = 2; y < ROWS - 2; y++) {
+          for (let x = 2; x < COLS - 2; x++) {
+            const ax = dividerAxis(x, y);
+            if (!ax) continue;
+            const roll = rng();
+            if (roll < 0.10) spreadRun(x, y, ax, GLASS);
+            else if (roll < 0.14) spreadRun(x, y, ax, HOLE);
+          }
+        }
+
+        // Step 8: Choke-Point Doors (outside rooms or inside nested chamber walls)
+        if (doorsMode !== 0) {
+          const budget = doorsMode === 'sparse' ? Math.max(1, Math.round(2.5 * sc))
+            : doorsMode === 'dense' ? Math.max(2, Math.round(8 * sc))
+            : Math.round(randInt(3, 6) * sc);
+          const inRoomEnv = (x, y) => rooms.some(r => x >= r.x - 1 && x <= r.x + r.w && y >= r.y - 1 && y <= r.y + r.h);
+          const inNestedWall = (x, y) => nestedWallBoxes.some(b =>
+            ((x === b.x0 || x === b.x1) && y >= b.y0 && y <= b.y1) ||
+            ((y === b.y0 || y === b.y1) && x >= b.x0 && x <= b.x1)
+          );
+          const cands = [];
+          for (let y = 2; y < ROWS - 2; y++) {
+            for (let x = 2; x < COLS - 2; x++) {
+              if (g[idx(x, y)] !== FLOOR) continue;
+              if (inRoomEnv(x, y) && !inNestedWall(x, y)) continue;
+              const hChoke = g[idx(x - 1, y)] === WALL && g[idx(x + 1, y)] === WALL && isWalk(g[idx(x, y - 1)]) && isWalk(g[idx(x, y + 1)]);
+              const vChoke = g[idx(x, y - 1)] === WALL && g[idx(x, y + 1)] === WALL && isWalk(g[idx(x - 1, y)]) && isWalk(g[idx(x + 1, y)]);
+              if (hChoke || vChoke) cands.push({ x, y });
+            }
+          }
+          cands.sort(() => rng() - 0.5);
+          const placedDoors = [];
+          for (const c of cands) {
+            if (placedDoors.length >= budget) break;
+            if (placedDoors.some(d => Math.abs(d.x - c.x) + Math.abs(d.y - c.y) < 6)) continue;
+            g[idx(c.x, c.y)] = DOOR;
+            placedDoors.push(c);
+          }
+        }
+
+        // Step 9: Exit, Pickups, Guards & Spacer Zones
+        const bfs = computeBfs();
+        let exitX = playerStart.x, exitY = playerStart.y, exitDist = -1;
+        for (let y = 1; y < ROWS - 1; y++) {
+          for (let x = 1; x < COLS - 1; x++) {
+            const d = bfs.dist[idx(x, y)];
+            if (d > exitDist && isWalk(g[idx(x, y)])) { exitDist = d; exitX = x; exitY = y; }
+          }
+        }
+        g[idx(exitX, exitY)] = EXIT;
+
+        grid = g;
+        spacer.fill(0);
+
+        // Pickups
+        pickupStarts = [];
+        const targetPickups = opts.pickups != null ? opts.pickups : Math.max(3, Math.round(4 * sc));
+        const pCands = [];
+        for (let y = 2; y < ROWS - 2; y++) {
+          for (let x = 2; x < COLS - 2; x++) {
+            if (g[idx(x, y)] !== FLOOR && g[idx(x, y)] !== BUSH) continue;
+            const d = bfs.dist[idx(x, y)];
+            if (d >= 8 && Math.hypot(x - exitX, y - exitY) >= 3) pCands.push({ x, y, d });
+          }
+        }
+        pCands.sort(() => rng() - 0.5);
+        for (const c of pCands) {
+          if (pickupStarts.length >= targetPickups) break;
+          if (pickupStarts.some(p => Math.hypot(p.x - c.x, p.y - c.y) < 8)) continue;
+          pickupStarts.push({ x: c.x, y: c.y });
+        }
+        const bigTarget = opts.bigPickups != null ? opts.bigPickups : (sc >= 1.3 ? 1 : 0);
+        for (let b = 0; b < bigTarget; b++) {
+          for (const c of pCands) {
+            if (Math.hypot(c.x - exitX, c.y - exitY) < 4) continue;
+            if (pickupStarts.some(p => Math.hypot(p.x - c.x, p.y - c.y) < 7)) continue;
+            pickupStarts.push({ x: c.x, y: c.y, big: true });
+            break;
+          }
+        }
+
+        // Guards
+        guardStarts = [];
+        const gCap = opts.budget != null ? opts.budget : Math.max(6, Math.round(10 * sc));
+        const gTarget = opts.guards != null ? opts.guards : Math.max(3, Math.round(4 * sc));
+        const kindPool = opts.kinds || ['elite', 'burst', 'shotgun', 'ricochet', 'melee', 'homing', 'grenade', 'sniper'];
+        const spChance = opts.specialChance != null ? opts.specialChance : 0.30;
+        const gCands = [];
+        for (let y = 2; y < ROWS - 2; y++) {
+          for (let x = 2; x < COLS - 2; x++) {
+            if (!isGuardWalkable(x, y)) continue;
+            const d = bfs.dist[idx(x, y)];
+            if (d < 13) continue;
+            if (Math.hypot(x - exitX, y - exitY) < 5.5) continue;
+            if (hasLineOfSight(playerStart.x + 0.5, playerStart.y + 0.5, x + 0.5, y + 0.5)) continue;
+            gCands.push({ x, y });
+          }
+        }
+        gCands.sort(() => rng() - 0.5);
+        let usedCost = 0;
+        for (const c of gCands) {
+          if (guardStarts.length >= gTarget || usedCost >= gCap) break;
+          if (guardStarts.some(q => Math.hypot(q.x - c.x, q.y - c.y) < 9)) continue;
+          const wantsSpecial = kindPool.length > 0 && rng() < spChance && usedCost + 2 <= gCap;
+          if (wantsSpecial) {
+            const k = kindPool[randInt(0, kindPool.length - 1)];
+            guardStarts.push({ x: c.x, y: c.y, kind: k });
+            usedCost += 2;
+          } else {
+            guardStarts.push({ x: c.x, y: c.y });
+            usedCost += 1;
+          }
+        }
+
+        placeGuardSpacers(rooms, opts);
+        computeHideScores();
+        resetRun();
+        if (!opts.silent) {
+          const specials = guardStarts.filter(gs => gs.kind).length;
+          const bigs = pickupStarts.filter(q => q.big).length;
+          setStatus(`Generated Stealth Heist map (seed ${seedStr}): ${rooms.length} rooms, ${pickupStarts.length} pickups (${bigs} big), ${guardStarts.length} guards (${specials} special).`);
         }
       }
 
@@ -4114,9 +4636,90 @@
           g.shotCooldown = rage ? 1.1 : 1.6;
           g.recover = rage ? 0.75 : 1.15;
         } else if (g.kind === 'boss2') {
-          fan(rage ? 5 : 3, rage ? 0.85 : 0.5, 9.0, 3.8, '#37e08a', 0.17, 3);
+          fan(rage ? 5 : 3, rage ? 0.85 : 0.5, 9.0, 3.8, GUARD_KINDS.ricochet.color, 0.17, 3);
           g.shotCooldown = rage ? 1.2 : 1.8;
           g.recover = rage ? 0.75 : 1.05;
+        } else if (g.kind === 'mb_guard') {
+          const col = COLOR_GUARD;
+          if (rage) fan(5, 0.42, BULLET_SPEED * 1.12, 1.35, col, 0.14);
+          else { fan(3, 0.22, BULLET_SPEED * 1.08, 1.3, col, 0.14); }
+          g.shotCooldown = rage ? 1.0 : 1.45;
+          g.recover = rage ? 0.65 : 0.95;
+        } else if (g.kind === 'mb_elite') {
+          const col = GUARD_KINDS.elite.color;
+          fan(rage ? 3 : 2, rage ? 0.18 : 0.08, BULLET_SPEED * 1.22, 1.35, col, 0.13);
+          g.burstLeft = rage ? 3 : 2;
+          g.burstTimer = 0.09;
+          g.shotCooldown = rage ? 0.85 : 1.2;
+          g.recover = rage ? 0.55 : 0.8;
+        } else if (g.kind === 'mb_burst') {
+          const col = GUARD_KINDS.burst.color;
+          shoot(a0, BULLET_SPEED * 1.05, 1.25, col, 0.13);
+          if (rage) { shoot(a0 - 0.18, BULLET_SPEED * 1.0, 1.2, col, 0.12); shoot(a0 + 0.18, BULLET_SPEED * 1.0, 1.2, col, 0.12); }
+          g.burstLeft = rage ? 4 : 3;
+          g.burstTimer = 0.1;
+          g.shotCooldown = rage ? 1.1 : 1.5;
+          g.recover = rage ? 0.65 : 0.95;
+        } else if (g.kind === 'mb_shotgun') {
+          const col = GUARD_KINDS.shotgun.color;
+          fan(rage ? 7 : 5, rage ? 0.72 : 0.56, BULLET_SPEED * 0.95, SHOTGUN_LIFE * 1.35, col, 0.13);
+          g.shotCooldown = rage ? 1.15 : 1.55;
+          g.recover = rage ? 0.7 : 1.0;
+        } else if (g.kind === 'mb_ricochet') {
+          const col = GUARD_KINDS.ricochet.color;
+          fan(rage ? 5 : 3, rage ? 0.78 : 0.48, RICOCHET_SPEED * 1.08, 3.8, col, 0.16, RICOCHET_BOUNCES + 1);
+          g.shotCooldown = rage ? 1.25 : 1.75;
+          g.recover = rage ? 0.75 : 1.05;
+        } else if (g.kind === 'mb_melee') {
+          const col = GUARD_KINDS.melee.color;
+          fan(rage ? 5 : 3, rage ? 0.95 : 0.65, BULLET_SPEED * 0.92, 0.42, col, 0.15);
+          g.shotCooldown = rage ? 0.9 : 1.25;
+          g.recover = rage ? 0.5 : 0.75;
+        } else if (g.kind === 'mb_homing') {
+          const col = GUARD_KINDS.homing.color;
+          const nH = rage ? 3 : 2;
+          for (let k = 0; k < nH; k++) {
+            const ang = a0 + (nH === 1 ? 0 : (k / (nH - 1) - 0.5) * 0.55);
+            bullets.push({
+              x: g.x + Math.cos(ang) * 0.55, y: g.y + Math.sin(ang) * 0.55,
+              vx: Math.cos(ang) * (HOMING_SPEED * 1.12), vy: Math.sin(ang) * (HOMING_SPEED * 1.12),
+              life: HOMING_LIFE * 1.15, color: col, r: 0.17, homing: true, age: 0
+            });
+          }
+          g.shotCooldown = rage ? 1.8 : 2.4;
+          g.recover = rage ? 0.7 : 1.0;
+        } else if (g.kind === 'mb_sniper') {
+          const col = GUARD_KINDS.sniper.color;
+          const rays = rage ? [-0.07, 0, 0.07] : [0];
+          for (const off of rays) {
+            const a = a0 + off;
+            const c = Math.cos(a), s = Math.sin(a);
+            const ox = g.x + c * 0.5, oy = g.y + s * 0.5;
+            let d = 0;
+            while (d < SNIPER_MAX_RANGE) {
+              if (blocksBullet(Math.floor(ox + c * (d + 0.1)), Math.floor(oy + s * (d + 0.1)))) break;
+              d += 0.1;
+            }
+            const ex = ox + c * d, ey = oy + s * d;
+            fx.push({ kind: 'tracer', x0: ox, y0: oy, x1: ex, y1: ey, t: 0, dur: 0.3, color: col });
+            const px = player.x - ox, py = player.y - oy;
+            const proj = Math.max(0, Math.min(d, px * c + py * s));
+            if (gameState === 'playing' && Math.hypot(px - c * proj, py - s * proj) < SNIPER_HIT_R * 1.15) {
+              gameState = 'lost'; playerPopped = true;
+              if (!bench.active) sfx.lose();
+              setStatus('Sniped by Deadeye Overlord! Press R to try again.');
+            }
+          }
+          g.shotCooldown = rage ? 1.7 : 2.3;
+          g.recover = rage ? 0.75 : 1.05;
+        } else if (g.kind === 'mb_grenade') {
+          const nG = rage ? 3 : 2;
+          for (let k = 0; k < nG; k++) {
+            const off = (k - (nG - 1) / 2) * 1.6;
+            throwGrenade(g, { x: player.x + Math.cos(a0 + Math.PI / 2) * off, y: player.y + Math.sin(a0 + Math.PI / 2) * off });
+          }
+          g.shotCooldown = rage ? 2.2 : 2.9;
+          g.recover = rage ? 0.75 : 1.0;
         } else {
           const phases = g.enraged ? 3 : 2;
           const m = g.atkIdx++ % phases;
@@ -6904,7 +7507,12 @@
               else if (g.slashRecover > 0) swing = 0.9 * (g.slashRecover / MELEE_RECOVER);
             }
             let wKind = g.kind;
-            if (g.kind === 'boss3') { // The Director keeps the weapon of his current attack through the spray and recovery
+            if (g.kind === 'boss2') {
+              wKind = 'ricochet';
+            } else if (g.kind && GUARD_KINDS[g.kind] && GUARD_KINDS[g.kind].baseKind) {
+              const bk = GUARD_KINDS[g.kind].baseKind;
+              wKind = bk === 'guard' ? null : bk;
+            } else if (g.kind === 'boss3') { // The Director keeps the weapon of his current attack through the spray and recovery
               const atkName = g.dAtk ? g.dAtk.name : ((g.dQueue && g.dQueue.length) || g.recover > 0 ? g.dLast : '');
               wKind = { fan: 'shotgun', ricochet: 'ricochet', burst: 'burst', sweep: 'boss1', nova: 'orb', slam: 'boss3', dash: 'boss3' }[atkName] || 'boss3';
             }
@@ -7223,6 +7831,14 @@
         pickups = pickupStarts.map(p => ({ x: p.x, y: p.y, collected: false, big: !!p.big, value: p.big ? BIG_PICKUP_VALUE : 1 }));
         totalDiamonds = pickups.reduce((n, p) => n + p.value, 0);
         collectedDiamonds = 0;
+        if (totalDiamonds > 0) {
+          for (const g of guards) {
+            if (g.boss) {
+              g.shield = 9999;
+              g.shieldLocked = true;
+            }
+          }
+        }
         checkedAt.fill(-999);
         lastSeen = null;
         lastSeenVel = { x: 0, y: 0 };
@@ -8016,6 +8632,8 @@
       chkAuto.addEventListener('change', () => { autoPlay = mode === 'edit' && chkAuto.checked; if (autoPlay) resetRun(); });
       chkPaths.addEventListener('change', () => { previewDirty = true; previewTime = 0; });
       btnGenerate.addEventListener('click', () => { previewDirty = true; generateSmartMap({ cols: COLS, rows: ROWS }); });
+      const btnGenerateSH = document.getElementById('btnGenerateSH');
+      if (btnGenerateSH) btnGenerateSH.addEventListener('click', () => { previewDirty = true; generateStealthHeistMap({ cols: COLS, rows: ROWS }); });
 
       btnAutoTest.addEventListener('click', () => {
         if (mode !== 'edit') setMode('edit');
@@ -8927,11 +9545,19 @@
         else setStatus(`Level ${n} cleared! Press N or click "Next level" to continue.`);
       }
 
+      const CAMP_PER_PAGE = 10;
+      let campPage = 0;
+
       function refreshCampaignUI() {
         updateEditLock();
         if (!campGrid) return;
+        const totalPages = Math.max(1, Math.ceil(CAMPAIGN_SIZE / CAMP_PER_PAGE));
+        if (campPage >= totalPages) campPage = totalPages - 1;
+        if (campPage < 0) campPage = 0;
+        const start = campPage * CAMP_PER_PAGE + 1;
+        const end = Math.min(CAMPAIGN_SIZE, start + CAMP_PER_PAGE - 1);
         campGrid.innerHTML = '';
-        for (let n = 1; n <= CAMPAIGN_SIZE; n++) {
+        for (let n = start; n <= end; n++) {
           const b = document.createElement('button');
           const locked = n > campaign.unlocked;
           const boss = !!BOSS_LEVELS[n];
@@ -8949,6 +9575,31 @@
           b.className = cls;
           b.addEventListener('click', () => startCampaignLevel(n));
           campGrid.appendChild(b);
+        }
+        const campPager = document.getElementById('campPager');
+        if (campPager) {
+          campPager.innerHTML = '';
+          const prevBtn = document.createElement('button');
+          prevBtn.textContent = '\u25C0 Prev';
+          prevBtn.disabled = campPage <= 0;
+          prevBtn.title = 'Previous page';
+          prevBtn.addEventListener('click', () => { campPage--; refreshCampaignUI(); });
+          campPager.appendChild(prevBtn);
+          for (let p = 0; p < totalPages; p++) {
+            const pStart = p * CAMP_PER_PAGE + 1;
+            const pEnd = Math.min(CAMPAIGN_SIZE, pStart + CAMP_PER_PAGE - 1);
+            const pb = document.createElement('button');
+            pb.textContent = `${pStart}\u2013${pEnd}`;
+            if (p === campPage) pb.className = 'active';
+            pb.addEventListener('click', () => { campPage = p; refreshCampaignUI(); });
+            campPager.appendChild(pb);
+          }
+          const nextBtn = document.createElement('button');
+          nextBtn.textContent = 'Next \u25B6';
+          nextBtn.disabled = campPage >= totalPages - 1;
+          nextBtn.title = 'Next page';
+          nextBtn.addEventListener('click', () => { campPage++; refreshCampaignUI(); });
+          campPager.appendChild(nextBtn);
         }
         campTitle.textContent = campaign.active ? `${T('Mission')} ${campaign.level} \u2013 ${campaignLevelName(campaign.level)}` : T('Select mission');
         btnCampNext.disabled = !(campaign.active && campaign.cleared[campaign.level] && campaign.level < CAMPAIGN_SIZE);
@@ -9020,8 +9671,13 @@
         autoPlay = codeOK && !!campaign.auto; // with the code, the campaign auto-play option also drives free play (normal speed)
         previewDirty = true;
         const f = 1 + Math.random(); // free play: anywhere from 40x26 up to 80x52
-        generateSmartMap({ silent: true, cols: Math.round(40 * f), rows: Math.round(26 * f) });
-        setStatus(`Random map #${freeMapNo} (${COLS}\u00D7${ROWS}): collect every diamond, then reach the EXIT.`);
+        const useStealth = (freeMapNo % 2 === 0);
+        if (useStealth) {
+          generateStealthHeistMap({ silent: true, cols: Math.round(40 * f), rows: Math.round(26 * f) });
+        } else {
+          generateSmartMap({ silent: true, cols: Math.round(40 * f), rows: Math.round(26 * f) });
+        }
+        setStatus(`Random map #${freeMapNo} [${useStealth ? 'Stealth Heist' : 'Smart'}] (${COLS}\u00D7${ROWS}): collect every diamond, then reach the EXIT.`);
         if (autoPlay) resetRun();
       }
       mmFree.addEventListener('click', () => { closeMainMenu(); setMode('play'); newFreeMap(); });
