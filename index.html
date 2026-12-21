@@ -280,6 +280,15 @@
       #campModal #campGrid button .nm { font-size: 8px; }
       #campModal #campGrid button .tag { top: 1px; right: 3px; font-size: 8px; }
     }
+  
+    #edSideL,#edSideR{display:none;position:fixed;top:0;bottom:0;width:78px;z-index:35;flex-direction:column;gap:4px;overflow-y:auto;padding:max(8px,env(safe-area-inset-top)) 4px 8px;background:rgba(13,17,26,.92);-webkit-overflow-scrolling:touch}
+    #edSideL{left:0;border-right:1px solid #2b354b;padding-left:max(4px,env(safe-area-inset-left))}#edSideR{right:0;border-left:1px solid #2b354b;padding-right:max(4px,env(safe-area-inset-right))}
+    body.editing #edSideL,body.editing #edSideR{display:flex}
+    body.editing{padding-left:84px;padding-right:84px}
+    #edSideL button,#edSideR button,#edSideR label{width:100%;padding:7px 2px;font-size:10px;line-height:1.1;border-radius:8px;background:#1e2638;border:1px solid #34405c;color:#e6edf7;text-align:center;min-height:34px}
+    #edSideL button.active,#edSideR button.active{background:#3b6ef5;border-color:#9bb8ff}
+    #edSideR label{display:flex;flex-direction:column;align-items:center;gap:2px}
+    .edSep{font-size:9px;color:#8d9ab3;text-align:center;margin-top:4px}
   </style>
 </head>
 <body>
@@ -340,6 +349,9 @@
       <label class="flex items-center gap-1.5 px-2 py-1 rounded-md text-xs bg-[#161c2a] border border-[#2c364d] cursor-pointer select-none">
         <input type="checkbox" id="chkCampAuto" class="accent-[#3b6ef5] rounded" /> <span>Auto play campaign (cleared missions only)</span>
       </label>
+      <label id="lblCampFast" class="items-center gap-1.5 px-2 py-1 rounded-md text-xs bg-[#2a2350] border border-[#7265c9] cursor-pointer select-none" style="display:none">
+        <input type="checkbox" id="chkCampFast" class="accent-[#7265c9] rounded" /> <span>Fast auto (code): any mission, auto-test speed</span>
+      </label>
       <input id="inpCampCode" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Code" class="w-28 px-2 py-1 rounded-md text-xs bg-[#0f1522] border border-[#34405c] text-[#e6ecff] outline-none focus:border-[#4a72d8]" />
       <button id="btnCampUnlock" class="px-2.5 py-1 rounded-md text-xs bg-[#1e2638] border border-[#34405c] hover:bg-[#29344d] transition">Unlock all</button>
       <button id="btnCampReset" class="px-2.5 py-1 rounded-md text-xs bg-[#3a1d22] border border-[#8a3a46] text-[#ffd0d6] hover:bg-[#4b252b] transition">Reset progress</button>
@@ -363,6 +375,10 @@
     <button data-tool="shotgun" class="tool-btn px-3 py-1 rounded-md text-xs font-medium bg-[#1e2638] border border-[#34405c]" title="Fires a spread of 3 pellets, short range. Uses 2 guard slots">Shotgun guard &times;2</button>
     <button data-tool="ricochet" class="tool-btn px-3 py-1 rounded-md text-xs font-medium bg-[#1e2638] border border-[#34405c]" title="Green tank: bullets bounce off walls. Uses 2 guard slots">Ricochet guard &times;2</button>
     <button data-tool="melee" class="tool-btn px-3 py-1 rounded-md text-xs font-medium bg-[#1e2638] border border-[#34405c]" title="No gun: rushes you and kills on contact. Uses 2 guard slots">Melee guard &times;2</button>
+    <button data-tool="homing" class="tool-btn px-3 py-1 rounded-md text-xs font-medium bg-[#1e2638] border border-[#34405c]" title="Slow guided missile that curves toward you. Break line of sight or get a wall in the way and it flies straight on. Uses 2 guard slots">Homing guard &times;2</button>
+    <button data-tool="sniper" class="tool-btn px-3 py-1 rounded-md text-xs font-medium bg-[#1e2638] border border-[#34405c]" title="Hitscan rifle. A laser tracks you, then locks onto where you are heading and fires half a second later. Change direction after the lock to dodge. Uses 2 guard slots">Sniper guard &times;2</button>
+    <button data-tool="grenade" class="tool-btn px-3 py-1 rounded-md text-xs font-medium bg-[#1e2638] border border-[#34405c]" title="Lobs a grenade over walls onto your position. Leave the red circle before it blows; walls shield you from the blast. Uses 2 guard slots">Grenade guard &times;2</button>
+    <button data-tool="door" class="tool-btn px-3 py-1 rounded-md text-xs font-medium bg-[#1e2638] border border-[#34405c]" title="Door: closed doors block sight and bullets. It opens while someone stands on it and stays open for 1 second after">Door</button>
     <button data-tool="spacer" class="tool-btn px-3 py-1 rounded-md text-xs font-medium bg-[#1e2638] border border-[#34405c]" title="Invisible fence for guard patrols (editor only). Does not block anyone. Put it on a guard spawn to pin that guard to its post.">Guard Spacer</button>
     <button data-tool="erase" class="tool-btn px-3 py-1 rounded-md text-xs font-medium bg-[#1e2638] border border-[#34405c]">Eraser</button>
     <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs bg-[#161c2a] border border-[#2c364d] cursor-pointer select-none">
@@ -463,11 +479,11 @@
       // =========================================================================
       // Constants & Palette
       // =========================================================================
-      const COLS = 40;
-      const ROWS = 26;
+      let COLS = 40;
+      let ROWS = 26;
       const TILE = 26;
-      const WIDTH = COLS * TILE;
-      const HEIGHT = ROWS * TILE;
+      const WIDTH = 1040, HEIGHT = 676;   // viewport (canvas) size
+      let WORLD_W = COLS * TILE, WORLD_H = ROWS * TILE; // map size in pixels; bigger maps scroll with the camera
 
       const WALL = 0;
       const FLOOR = 1;
@@ -475,6 +491,8 @@
       const HOLE = 3;
       const GLASS = 4;
       const BUSH = 5;
+      const DOOR = 6;           // hidden door: walkable, looks like a wall and blocks sight/bullets unless someone is on it
+      const DOOR_MEMORY = 1.0;  // seconds a door stays open after the last occupant left
 
       const COLOR_WALL = '#1d2534';
       const COLOR_WALL_GRID = '#2a354a';
@@ -504,13 +522,18 @@
       const WINDUP_TIME = 0.75;
       const SHOT_COOLDOWN = 0.9;
       const BULLET_SPEED = 11.5;
-      const ALERT_TIME = 6.0;
+      const ALERT_TIME = 10.0;                       // guards search for 10 seconds after losing you
+      const ALERT_RUN_SPEED = CHASE_SPEED * 1.06;    // ...at full chase speed
+      const WANDER_HEAT_RATE = 0.12;                 // wandering guess: unseen cells gain value every second, with no cap
+      const ZONE_HEAT_RATE = 0.5;                    // inside a Guard Spacer zone the guess climbs much faster, so every tile gets scouted
+      const ZONE_GUESS_BOOST = 2.5;
+      const NEAR_GUESS_K = 6;                        // chase guess: weight grows cubically the closer a cell is to where you were last seen
       const LOOK_TIME = 0.8;
       const GUARD_PREFERRED_RANGE = 6.2;
       const GUARD_MIN_RANGE = 3.8;
       const GUARD_MAX_RANGE = 9.8;
       const MAX_GUARD_TURN_RATE = 4.2;
-      const MAX_GUARDS = 12;
+      const MAX_GUARDS = Infinity; // no guard cap
       const GUARD_RADIUS = 0.28;
       const PATH_CACHE_TTL = 0.14;
       const MAX_PATH_NODES = Infinity; // no cap: guards always find the full route
@@ -538,6 +561,12 @@
       const BOSS_SHIELD_TIME = 2.2;
       GUARD_KINDS.boss1 = { color: '#ff7a3c', letter: 'J', speed: 0.85, stun: 0.45, sight: 10,  fov: FOV * 1.25,   boss: true, hp: 3, rageHp: 1, title: 'JUGGERNAUT' };
       GUARD_KINDS.boss2 = { color: '#37e08a', letter: 'Q', speed: 0.95, stun: 0.45, sight: 15,  fov: Math.PI / 9,  boss: true, hp: 4, rageHp: 2, title: 'RICOCHET QUEEN' };
+      GUARD_KINDS.homing  = { color: '#4d8dff', letter: 'H', speed: 0.95, stun: 1, sight: 11 };
+      GUARD_KINDS.sniper  = { color: '#e8432e', letter: 'N', speed: 0.8,  stun: 1, sight: 16, fov: Math.PI / 11, aim: 2.0 };
+      GUARD_KINDS.grenade = { color: '#c9a46a', letter: 'G', speed: 0.95, stun: 1, sight: 10 };
+      const HOMING_SPEED = 5.6, HOMING_TURN = 1.7, HOMING_LIFE = 4.2, HOMING_GRACE = 0.35, HOMING_SENSE = 9; // slower than a bullet, limited turn rate, only steers while it can see you
+      const SNIPER_LOCK_TIME = 0.7, SNIPER_COOLDOWN = 2.8, SNIPER_HIT_R = 0.3, SNIPER_MAX_RANGE = 40;           // laser locks 0.5s before the shot
+      const GRENADE_FLIGHT = 0.45, GRENADE_FUSE = 1.1, GRENADE_RADIUS = 1.9, GRENADE_COOLDOWN = 3.4, GRENADE_MAX = 11;
       GUARD_KINDS.boss3 = { color: '#c77dff', letter: 'D', speed: 1.0,  stun: 0.45, sight: 14,  fov: Math.PI * 0.55, boss: true, hp: 6, rageHp: 3, title: 'THE DIRECTOR', radius: 0.75 };
 
       // Nerfed shotgun from 5 pellets to 3 pellets per shot
@@ -593,8 +622,10 @@
 
       let grid = new Uint8Array(COLS * ROWS);
       // Guard Spacer layer: 1 = spacer on this tile. Separate from `grid` so it never blocks anyone and can sit on a guard spawn.
-      const spacer = new Uint8Array(COLS * ROWS);
+      let spacer = new Uint8Array(COLS * ROWS);
       let hideScore = new Float32Array(COLS * ROWS);
+      let doorSeen = new Float32Array(COLS * ROWS).fill(-999); // sim time a hidden door last had someone on it
+      let grenades = [];
       let checkedAt = new Float32Array(COLS * ROWS);
       let guessProb = new Float32Array(COLS * ROWS);
       let baseProb = new Float32Array(COLS * ROWS);
@@ -621,7 +652,22 @@
       let lastSeenTime = -999;
       let alertTimer = 0;
       let playerPopped = false; // set when the player is killed by a hit (bullet, slash, slam, dash) so the body pops
-      const campaign = { active: false, level: 1, unlocked: 1, cleared: {}, auto: false, intro: '', introT: 0 };
+      const campaign = { active: false, level: 1, unlocked: 1, cleared: {}, auto: false, fast: false, intro: '', introT: 0 };
+      let codeOK = false; try { codeOK = localStorage.getItem('heistCodeOK') === '1'; } catch (e) {}
+      const ed = { z: 1, x: 0, y: 0, fill: 'brush', rect: null };
+      let bulk = false;
+      const fitZ = () => Math.min(1, WIDTH / WORLD_W, HEIGHT / WORLD_H);
+      function setWorld(c, r) {
+        if (c === COLS && r === ROWS) return;
+        COLS = c; ROWS = r; WORLD_W = c * TILE; WORLD_H = r * TILE;
+        const n = c * r;
+        grid = new Uint8Array(n); spacer = new Uint8Array(n); hideScore = new Float32Array(n); doorSeen = new Float32Array(n).fill(-999);
+        checkedAt = new Float32Array(n); guessProb = new Float32Array(n); baseProb = new Float32Array(n); sightMemo = new Int8Array(n); rbHead = new Int32Array(n);
+        bushRustle = new Float32Array(n); doorAnim = new Float32Array(n).fill(-1); doorWasOpen = new Uint8Array(n);
+        tileCache = null; tileSnap = null; previewDirty = true; previewRoutes = [];
+        cam.init = false; ed.z = fitZ(); ed.x = 0; ed.y = 0; ed.rect = null;
+      }
+      let customLevels = null; // null = built-in campaign; otherwise [{name, rows[26]}]
       let alarmPulse = null;
       let probTimer = 0;
       let simTime = 0;
@@ -665,11 +711,12 @@
         const t = grid[idx(x, y)];
         return t !== WALL && t !== HOLE && t !== GLASS; // guards may walk through bushes
       };
-      const blocksSight = (x, y) => !inBounds(x, y) || grid[idx(x, y)] === WALL;
+      const doorShut = (x, y) => grid[idx(x, y)] === DOOR && simTime - doorSeen[idx(x, y)] >= DOOR_MEMORY;
+      const blocksSight = (x, y) => !inBounds(x, y) || grid[idx(x, y)] === WALL || doorShut(x, y);
       const blocksBullet = (x, y) => {
         if (!inBounds(x, y)) return true;
         const t = grid[idx(x, y)];
-        return t === WALL || t === GLASS;
+        return t === WALL || t === GLASS || doorShut(x, y);
       };
       const isPlayerWalkable = (x, y) => {
         if (!inBounds(x, y)) return false;
@@ -821,6 +868,9 @@
         [/^\[Q\] Decoy: (.+)$/, m => `[Q] M\u1ED3i nh\u1EED: ${m[1] === 'READY' ? 'S\u1EB4N S\u00C0NG' : m[1]}`],
         [/^\[E\] Sound Maker: (.+)$/, m => `[E] M\u00E1y ti\u1EBFng \u0111\u1ED9ng: ${m[1] === 'READY' ? 'S\u1EB4N S\u00C0NG' : m[1]}`]
       ];
+      Object.assign(VI, {'Guards are hauling the diamonds near the EXIT to the other side!': 'L\u00EDnh g\u00E1c \u0111ang khi\u00EAng kim c\u01B0\u01A1ng g\u1EA7n l\u1ED1i tho\u00E1t sang ph\u00EDa b\u00EAn kia!'});
+      Object.assign(VI, {'Homing guard \u00D72': 'L\u00EDnh t\u00EAn l\u1EEDa d\u1EABn \u0111\u01B0\u1EDDng \u00D72', 'Sniper guard \u00D72': 'L\u00EDnh b\u1EAFn t\u1EC9a \u00D72', 'Grenade guard \u00D72': 'L\u00EDnh n\u00E9m l\u1EF1u \u0111\u1EA1n \u00D72', 'Door': 'C\u1EEDa'});
+
       function T(s) {
         if (lang !== 'vi' || !s || typeof s !== 'string') return s;
         if (VI[s] !== undefined) return VI[s];
@@ -1412,14 +1462,52 @@
       const GEN_SPACER_MIN_ROOMS = 2;  // a guard's area covers this many rooms at least...
       const GEN_SPACER_MAX_ROOMS = 5;  // ...and at most this many (picked at random per guard)
       const GEN_SPACER_MIN_ZONE = 10;  // never leave a guard with a smaller zone than this many tiles
+      const GEN_STAND_CHANCE = 0.25;   // chance a generated guard is a standing guard (Guard Spacer on its own spawn tile)
+      const GEN_BIG_ROOM_CHANCE = 0.3;   // chance (per slot) of one oversized room; a map has several slots, so it can get more than one
+      const GEN_CLUSTER_CHANCE = 0.25;   // chance (per slot) of a bunch of rooms packed with one wall (and a doorway) between them
+      const GEN_REPEAT_DECAY = 0.5;      // every big room / cluster already on the map multiplies the chance of another by this
+      const GEN_NESTED_CHANCE = 0.5;     // chance a big room holds a walled room inside it (then 1/2, 1/4... for a second, third)
+      const GEN_BIG_MULTI_CHANCE = 0.5;  // chance a big room is built from 2-3 rectangles stuck together (L / T / plus shapes)
+      const GEN_SHAPED_CHANCE = 0.3;     // chance an ordinary room gets L / T / plus arms
+      const GEN_WINDOW_CHANCE = 0.4;     // chance a cluster's 1-tile doorway becomes a hole or glass wall instead (when it will not cut the map)
 
       // Fence each guard into a cluster of 2-5 connected rooms (its own room plus neighbours reached through
       // corridors). Guard Spacers go on the first tile past the cluster, i.e. the doorways/room edges where the
       // cluster meets the rest of the dungeon. Bosses keep roaming. Spacers never block movement.
-      function placeGuardSpacers(rooms) {
+      function placeGuardSpacers(rooms, opts = {}) {
         const inRoom = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+        let exitAt = null;
+        for (let i = 0; i < grid.length; i++) if (grid[i] === EXIT) exitAt = { x: i % COLS, y: (i - (i % COLS)) / COLS };
+        // Nearest true room corner (floor tile with a wall on one horizontal and one vertical side) to the guard's spawn.
+        const findCorner = (room, gs) => {
+          const wallAt = (x, y) => !inBounds(x, y) || grid[idx(x, y)] === WALL;
+          let best = null, bestD = Infinity;
+          const x0 = room ? room.x : 1, x1 = room ? room.x + room.w : COLS - 1;
+          const y0 = room ? room.y : 1, y1 = room ? room.y + room.h : ROWS - 1;
+          for (let y = y0; y < y1; y++) {
+            for (let x = x0; x < x1; x++) {
+              if (grid[idx(x, y)] !== FLOOR) continue;
+              if (!room && Math.hypot(x - gs.x, y - gs.y) > 12) continue; // no corner in its own room: nearest one around it
+              if (wallAt(x - 1, y) === wallAt(x + 1, y) || wallAt(x, y - 1) === wallAt(x, y + 1)) continue;
+              if (Math.hypot(x - playerStart.x, y - playerStart.y) < 6) continue;
+              if (exitAt && Math.hypot(x - exitAt.x, y - exitAt.y) < 3) continue;
+              if (pickupStarts.some(p => Math.hypot(p.x - x, p.y - y) < 2)) continue;
+              if (guardStarts.some(o => o !== gs && Math.hypot(o.x - x, o.y - y) < 3)) continue;
+              const d = Math.hypot(x - gs.x, y - gs.y);
+              if (d < bestD) { bestD = d; best = { x, y }; }
+            }
+          }
+          return best;
+        };
         for (const gs of guardStarts) {
           if (gs.kind && GUARD_KINDS[gs.kind].boss) continue;
+          if (opts.standing !== 0 && Math.random() < GEN_STAND_CHANCE) {
+            const room = rooms.find(r => inRoom(r, gs.x, gs.y));
+            const corner = (room && findCorner(room, gs)) || findCorner(null, gs);
+            if (corner) { gs.x = corner.x; gs.y = corner.y; } // standing guards wait in a corner of their room
+            spacer[idx(gs.x, gs.y)] = 1; // spacer on the spawn pins the guard to its post
+            continue;
+          }
           if (Math.random() > GEN_SPACER_CHANCE) continue;
           const startRoom = rooms.find(r => inRoom(r, gs.x, gs.y));
           if (!startRoom) continue;
@@ -1484,6 +1572,8 @@
       }
 
       function generateSmartMap(opts = {}) {
+        setWorld(opts.cols || 40, opts.rows || 26); // campaign levels stay 40x26; the editor and free play can ask for more
+        const sc = (COLS * ROWS) / (40 * 26), gk = sc; // counts scale with area (4x on 80x52); gk = 1 on a 40x26 map, so seeded campaign levels are unchanged
         const g = new Uint8Array(COLS * ROWS).fill(WALL);
         const rooms = [];
         // Clear old spawn lists before protecting spots for the new map
@@ -1519,7 +1609,144 @@
           if (x > 0 && y > 0 && x < COLS - 1 && y < ROWS - 1) g[idx(x, y)] = FLOOR;
         };
 
-        for (let attempt = 0; attempt < 90 && rooms.length < 11; attempt++) {
+        let bigs = 0, clusters = 0; // how many of each are already on the map (each one lowers the chance of another)
+        const windows = []; // single-tile doorways between clustered rooms; some become hole / glass walls later
+        if (opts.bigRooms !== 0) {
+          const inMap = (rx, ry, rw, rh) => rx >= 1 && ry >= 1 && rx + rw <= COLS - 1 && ry + rh <= ROWS - 1;
+          const clear = (rx, ry, rw, rh, skip) => !rooms.some(r => !skip.includes(r) &&
+            rx < r.x + r.w + 1 && rx + rw + 1 > r.x && ry < r.y + r.h + 1 && ry + rh + 1 > r.y);
+          const slots = Math.max(3, Math.ceil(sc * 2)); // several tries per map, so more than one big room / cluster can appear
+          for (let slot = 0; slot < slots; slot++) {
+            // one big room: a single 10-16 x 8-12 rectangle, or sometimes 2-3 rectangles stuck together
+            if (Math.random() < GEN_BIG_ROOM_CHANCE * Math.pow(GEN_REPEAT_DECAY, bigs)) {
+              const multi = Math.random() < GEN_BIG_MULTI_CHANCE;
+              for (let t = 0; t < 30; t++) {
+                const rw = Math.min(COLS - 4, multi ? 6 + Math.floor(Math.random() * 5) : 10 + Math.floor(Math.random() * 7));
+                const rh = Math.min(ROWS - 4, multi ? 5 + Math.floor(Math.random() * 4) : 8 + Math.floor(Math.random() * 5));
+                const rx = 1 + Math.floor(Math.random() * (COLS - rw - 2));
+                const ry = 1 + Math.floor(Math.random() * (ROWS - rh - 2));
+                if (!inMap(rx, ry, rw, rh) || !clear(rx, ry, rw, rh, [])) continue;
+                carveRoom(rx, ry, rw, rh);
+                const part = rooms[rooms.length - 1];
+                part.big = true;
+                const parts = [part];
+                if (multi) {
+                  const extra = 1 + (Math.random() < 0.4 ? 1 : 0);
+                  for (let k = 0; k < extra; k++) {
+                    for (let tries = 0; tries < 25; tries++) {
+                      const base = parts[Math.floor(Math.random() * parts.length)];
+                      const ov = Math.random() < 0.5 ? 0 : 1; // touching, or overlapping by one tile
+                      const w2 = 5 + Math.floor(Math.random() * 6), h2 = 4 + Math.floor(Math.random() * 5);
+                      const side = Math.floor(Math.random() * 4);
+                      let x2, y2;
+                      if (side < 2) {
+                        x2 = side === 0 ? base.x + base.w - ov : base.x - w2 + ov;
+                        y2 = base.y + Math.floor(Math.random() * (base.h + h2 - 5)) - (h2 - 3);
+                      } else {
+                        y2 = side === 2 ? base.y + base.h - ov : base.y - h2 + ov;
+                        x2 = base.x + Math.floor(Math.random() * (base.w + w2 - 5)) - (w2 - 3);
+                      }
+                      if (!inMap(x2, y2, w2, h2) || !clear(x2, y2, w2, h2, parts)) continue;
+                      if (parts.some(r => x2 >= r.x && y2 >= r.y && x2 + w2 <= r.x + r.w && y2 + h2 <= r.y + r.h)) continue; // must add new floor
+                      const sx = Math.min(x2 + w2, base.x + base.w) - Math.max(x2, base.x);
+                      const sy = Math.min(y2 + h2, base.y + base.h) - Math.max(y2, base.y);
+                      if (side < 2 ? sy < 3 : sx < 3) continue; // wide joint, so it reads as one room
+                      carveRoom(x2, y2, w2, h2);
+                      rooms[rooms.length - 1].big = true;
+                      parts.push(rooms[rooms.length - 1]);
+                      break;
+                    }
+                  }
+                }
+                bigs++;
+                break;
+              }
+            }
+            // a bunch of 2-4 rooms pressed together, always with 1 wall (and a doorway) between them
+            if (Math.random() < GEN_CLUSTER_CHANCE * Math.pow(GEN_REPEAT_DECAY, clusters)) {
+              for (let t = 0; t < 30; t++) {
+                const w0 = 5 + Math.floor(Math.random() * 5), h0 = 4 + Math.floor(Math.random() * 4);
+                const x0 = 1 + Math.floor(Math.random() * (COLS - w0 - 2));
+                const y0 = 1 + Math.floor(Math.random() * (ROWS - h0 - 2));
+                if (!clear(x0, y0, w0, h0, [])) continue;
+                const group = [];
+                carveRoom(x0, y0, w0, h0);
+                group.push(rooms[rooms.length - 1]);
+                const want = 2 + Math.floor(Math.random() * 3);
+                for (let k = 1; k < want; k++) {
+                  let added = false;
+                  for (let tries = 0; tries < 25 && !added; tries++) {
+                    const base = group[Math.floor(Math.random() * group.length)];
+                    const gap = 1; // one wall between the two rooms (never merged)
+                    const rw = 4 + Math.floor(Math.random() * 5), rh = 4 + Math.floor(Math.random() * 4);
+                    const side = Math.floor(Math.random() * 4); // 0 right, 1 left, 2 below, 3 above
+                    let rx, ry;
+                    if (side < 2) {
+                      rx = side === 0 ? base.x + base.w + gap : base.x - gap - rw;
+                      ry = base.y + Math.floor(Math.random() * (base.h + rh - 4)) - (rh - 2);
+                    } else {
+                      ry = side === 2 ? base.y + base.h + gap : base.y - gap - rh;
+                      rx = base.x + Math.floor(Math.random() * (base.w + rw - 4)) - (rw - 2);
+                    }
+                    if (!inMap(rx, ry, rw, rh) || !clear(rx, ry, rw, rh, group)) continue;
+                    if (group.some(r => rx < r.x + r.w && rx + rw > r.x && ry < r.y + r.h && ry + rh > r.y)) continue; // never overlap a sibling
+                    // shared edge must be at least 2 tiles long so the rooms genuinely sit against each other
+                    const ox = Math.min(rx + rw, base.x + base.w) - Math.max(rx, base.x);
+                    const oy = Math.min(ry + rh, base.y + base.h) - Math.max(ry, base.y);
+                    if (side < 2 ? oy < 2 : ox < 2) continue;
+                    carveRoom(rx, ry, rw, rh);
+                    const room = rooms[rooms.length - 1];
+                    if (gap === 1) { // punch a doorway through the single wall between the two rooms
+                      let dx0, dy0;
+                      if (side < 2) {
+                        dy0 = Math.max(ry, base.y) + Math.floor(Math.random() * oy);
+                        dx0 = side === 0 ? base.x + base.w : base.x - 1;
+                      } else {
+                        dx0 = Math.max(rx, base.x) + Math.floor(Math.random() * ox);
+                        dy0 = side === 2 ? base.y + base.h : base.y - 1;
+                      }
+                      g[idx(dx0, dy0)] = FLOOR;
+                      windows.push({ x: dx0, y: dy0 });
+                    }
+                    group.push(room);
+                    added = true;
+                  }
+                }
+                if (group.length > 1) { clusters++; break; }
+                rooms.splice(rooms.indexOf(group[0]), 1); // could not build a cluster here: undo and retry elsewhere
+                for (let y = y0; y < y0 + h0; y++) for (let x = x0; x < x0 + w0; x++) g[idx(x, y)] = WALL;
+              }
+            }
+          }
+        }
+
+        // L / T / plus rooms: glue 3-wide arms onto the sides of an ordinary rectangle (arms are tagged so they do not count as rooms)
+        const shapeRoom = (base) => {
+          const parts = [base];
+          const free = (rx, ry, rw, rh) => rx >= 1 && ry >= 1 && rx + rw <= COLS - 1 && ry + rh <= ROWS - 1 &&
+            !rooms.some(r => !parts.includes(r) && rx < r.x + r.w + 1 && rx + rw + 1 > r.x && ry < r.y + r.h + 1 && ry + rh + 1 > r.y);
+          const addArm = (side, pos) => { // side 0 right, 1 left, 2 below, 3 above; pos start / center / end
+            const horiz = side < 2, span = horiz ? base.h : base.w, aw = 3, ad = 3 + Math.floor(Math.random() * 2);
+            if (span < aw + 1) return false;
+            const off = pos === 'center' ? Math.floor((span - aw) / 2) : pos === 'start' ? 0 : span - aw;
+            const rx = horiz ? (side === 0 ? base.x + base.w : base.x - ad) : base.x + off;
+            const ry = horiz ? base.y + off : (side === 2 ? base.y + base.h : base.y - ad);
+            const rw = horiz ? ad : aw, rh = horiz ? aw : ad;
+            if (!free(rx, ry, rw, rh)) return false;
+            carveRoom(rx, ry, rw, rh);
+            const arm = rooms[rooms.length - 1];
+            arm.arm = true;
+            parts.push(arm);
+            return true;
+          };
+          const shape = Math.floor(Math.random() * 3);
+          const side = Math.floor(Math.random() * 4);
+          if (shape === 0) addArm(side, Math.random() < 0.5 ? 'start' : 'end');       // L
+          else if (shape === 1) addArm(side, 'center');                               // T
+          else for (let sd = 0; sd < 4; sd++) addArm(sd, 'center');                   // plus
+        };
+
+        for (let attempt = 0; attempt < Math.round(90 * sc) && rooms.filter(r => !r.arm).length < Math.round(11 * sc); attempt++) {
           const rw = 5 + Math.floor(Math.random() * 5);
           const rh = 4 + Math.floor(Math.random() * 4);
           const rx = 1 + Math.floor(Math.random() * (COLS - rw - 2));
@@ -1528,7 +1755,10 @@
             rx < r.x + r.w + 1 && rx + rw + 1 > r.x &&
             ry < r.y + r.h + 1 && ry + rh + 1 > r.y
           );
-          if (!overlaps) carveRoom(rx, ry, rw, rh);
+          if (!overlaps) {
+            carveRoom(rx, ry, rw, rh);
+            if (opts.bigRooms !== 0 && Math.random() < GEN_SHAPED_CHANCE) shapeRoom(rooms[rooms.length - 1]);
+          }
         }
 
         rooms.sort((a, b) => (a.cx + a.cy) - (b.cx + b.cy));
@@ -1633,9 +1863,59 @@
           return true;
         };
 
+        // Rooms inside big rooms: a walled 3-5 x 3-4 chamber with 1-2 doorways, kept one tile clear of the big room's own walls.
+        // Each one is only kept if every other floor tile is still reachable.
+        if (opts.bigRooms !== 0) {
+          const reachCount = () => { const d = reachFromStart(); let n = 0; for (let i = 0; i < d.length; i++) if (d[i] >= 0) n++; return n; };
+          for (const r of rooms.filter(q => q.big)) {
+            for (let n = 0; n < 3; n++) {
+              if (!(Math.random() < GEN_NESTED_CHANCE * Math.pow(GEN_REPEAT_DECAY, n))) break;
+              for (let t = 0; t < 20; t++) {
+                const rw = 5 + Math.floor(Math.random() * 3), rh = 5 + Math.floor(Math.random() * 2); // ring size (interior 3-5 x 3-4)
+                if (r.w < rw + 2 || r.h < rh + 2) break;
+                const rx = r.x + 1 + Math.floor(Math.random() * (r.w - rw - 1));
+                const ry = r.y + 1 + Math.floor(Math.random() * (r.h - rh - 1));
+                let free = true;
+                for (let y = ry - 1; y <= ry + rh && free; y++) for (let x = rx - 1; x <= rx + rw && free; x++) {
+                  if (g[idx(x, y)] !== FLOOR || Math.hypot(x - playerStart.x, y - playerStart.y) < 3.5) free = false;
+                }
+                if (!free) continue;
+                const backup = [];
+                for (let y = ry; y < ry + rh; y++) for (let x = rx; x < rx + rw; x++) backup.push([idx(x, y), g[idx(x, y)]]);
+                const ring = [];
+                for (let y = ry; y < ry + rh; y++) for (let x = rx; x < rx + rw; x++) {
+                  const edge = x === rx || y === ry || x === rx + rw - 1 || y === ry + rh - 1;
+                  if (edge) ring.push([x, y]);
+                }
+                const corner = ([x, y]) => (x === rx || x === rx + rw - 1) && (y === ry || y === ry + rh - 1);
+                const sides = ring.filter(c => !corner(c));
+                const doors = [sides[Math.floor(Math.random() * sides.length)]];
+                if (Math.random() < 0.3) { // optional second doorway, not touching the first
+                  const d2 = sides[Math.floor(Math.random() * sides.length)];
+                  if (Math.abs(d2[0] - doors[0][0]) + Math.abs(d2[1] - doors[0][1]) > 2) doors.push(d2);
+                }
+                let walls = 0;
+                for (const c of ring) {
+                  if (doors.includes(c)) continue;
+                  g[idx(c[0], c[1])] = WALL; walls++;
+                }
+                const after = reachCount();
+                if (after !== baseCount - walls) { for (const [i, v] of backup) g[i] = v; continue; }
+                baseCount = after;
+                break;
+              }
+            }
+          }
+        }
+
+        // Some cluster doorways become a hole or glass wall: you can see through, but not walk (kept only if the map stays connected)
+        for (const w of windows) {
+          if (Math.random() < GEN_WINDOW_CHANCE) tryPlaceTile(w.x, w.y, Math.random() < 0.5 ? HOLE : GLASS);
+        }
+
         for (const r of rooms) {
           if (r.w < 6 || r.h < 5) continue;
-          const coverBudget = Math.min(3, Math.floor((r.w * r.h) / 16));
+          const coverBudget = Math.min(r.big ? 8 : 3, Math.floor((r.w * r.h) / 16));
           for (let p = 0; p < coverBudget; p++) {
             const px = Math.floor(r.x + 1 + Math.random() * (r.w - 2));
             const py = Math.floor(r.y + 1 + Math.random() * (r.h - 2));
@@ -1648,7 +1928,7 @@
 
         for (const r of rooms) {
           if (r.w < 5 || r.h < 4 || Math.random() > 0.6) continue;
-          const wallCount = Math.min(5, Math.max(2, Math.floor((r.w * r.h) / 12)));
+          const wallCount = Math.min(r.big ? 9 : 5, Math.max(2, Math.floor((r.w * r.h) / 12)));
           let placed = 0;
           const horiz = Math.random() < 0.5;
           const partType = Math.random() < 0.45 ? GLASS : WALL;
@@ -1707,7 +1987,7 @@
             }
           }
         }
-        const desiredDiamonds = opts.pickups != null ? opts.pickups : 3 + Math.floor(Math.random() * 3);
+        const desiredDiamonds = opts.pickups != null ? opts.pickups : Math.round((3 + Math.floor(Math.random() * 3)) * gk);
         const maxD = candidates.reduce((m, c) => Math.max(m, c.d), 1);
         for (let k = 0; k < desiredDiamonds && candidates.length; k++) {
           const targetD = ((k + 0.5) / desiredDiamonds) * maxD;
@@ -1735,7 +2015,7 @@
             }
           }
         }
-        const desiredGuards = opts.guards != null ? opts.guards : 3 + Math.floor(Math.random() * 3);
+        const desiredGuards = opts.guards != null ? opts.guards : Math.round((3 + Math.floor(Math.random() * 3)) * gk);
         while (guardStarts.length < desiredGuards && guardPool.length) {
           const idxPick = Math.floor(Math.random() * guardPool.length);
           const cand = guardPool.splice(idxPick, 1)[0];
@@ -1746,8 +2026,8 @@
 
         {
           const specialChance = opts.specialChance != null ? opts.specialChance : 0.3;
-          const kindPool = opts.kinds || ['elite', 'burst', 'shotgun', 'ricochet', 'melee'];
-          const maxSpecials = opts.maxSpecials != null ? opts.maxSpecials : 2;
+          const kindPool = opts.kinds || ['elite', 'burst', 'shotgun', 'ricochet', 'melee', 'homing', 'sniper', 'grenade'];
+          const maxSpecials = opts.maxSpecials != null ? opts.maxSpecials : Math.round(2 * gk);
           const guardCountCap = Math.min(desiredGuards, opts.budget != null ? opts.budget : MAX_GUARDS);
           let specialsAssigned = 0;
           if (kindPool.length && maxSpecials > 0) {
@@ -1772,7 +2052,7 @@
             }
           }
           guardStarts = fittedGuards;
-          const bigCount = opts.bigPickups != null ? opts.bigPickups : (Math.random() < 0.5 ? 1 : 0);
+          const bigCount = opts.bigPickups != null ? opts.bigPickups : Math.round((Math.random() < 0.5 ? 1 : 0) * gk);
           for (let k = 0; k < bigCount; k++) {
             const pool = candidates.filter(c =>
               pickupStarts.every(q => Math.hypot(q.x - c.x, q.y - c.y) >= 7) &&
@@ -1858,7 +2138,38 @@
           }
         }
 
-        placeGuardSpacers(rooms);
+        // Doors: hidden doors go into 1-tile doorways (a walkable tile with wall on two opposite sides and open
+        // floor on the other two). Doors are walkable, so they never break connectivity. opts.doors = exact count
+        // (0 disables; the seeded campaign passes 0 so its levels stay identical).
+        if (opts.doors !== 0) {
+          const doorWanted = opts.doors != null ? opts.doors : Math.round((3 + Math.floor(Math.random() * 4)) * gk);
+          const doorSpots = [];
+          for (let y = 2; y < ROWS - 2; y++) {
+            for (let x = 2; x < COLS - 2; x++) {
+              if (g[idx(x, y)] !== FLOOR || isProtectedSpot(x, y)) continue;
+              const w = g[idx(x - 1, y)] === WALL, e = g[idx(x + 1, y)] === WALL;
+              const n = g[idx(x, y - 1)] === WALL, s = g[idx(x, y + 1)] === WALL;
+              const open = (tx, ty) => { const t = g[idx(tx, ty)]; return t === FLOOR || t === BUSH; };
+              const vertical = w && e && !n && !s && open(x, y - 1) && open(x, y + 1);   // doorway in a vertical wall
+              const horizontal = n && s && !w && !e && open(x - 1, y) && open(x + 1, y); // doorway in a horizontal wall
+              if (vertical || horizontal) doorSpots.push(idx(x, y));
+            }
+          }
+          for (let i = doorSpots.length - 1; i > 0; i--) { // shuffle
+            const j = Math.floor(Math.random() * (i + 1));
+            [doorSpots[i], doorSpots[j]] = [doorSpots[j], doorSpots[i]];
+          }
+          const doorTiles = [];
+          for (const di of doorSpots) {
+            if (doorTiles.length >= doorWanted) break;
+            const dx0 = di % COLS, dy0 = (di - dx0) / COLS;
+            if (doorTiles.some(t => Math.abs(t % COLS - dx0) + Math.abs(Math.floor(t / COLS) - dy0) < 6)) continue; // spread them out
+            g[di] = DOOR;
+            doorTiles.push(di);
+          }
+        }
+
+        placeGuardSpacers(rooms, opts);
         computeHideScores();
         resetRun();
         if (!opts.silent) {
@@ -2092,6 +2403,18 @@
         }
       }
 
+      function updateDoors() {
+        const mark = (x, y) => { const gx = Math.floor(x), gy = Math.floor(y); if (inBounds(gx, gy) && grid[idx(gx, gy)] === DOOR) doorSeen[idx(gx, gy)] = simTime; };
+        mark(player.x, player.y);
+        for (const g of guards) if (!g.dead) mark(g.x, g.y);
+      }
+
+      function rotateToward(cur, target, step) {
+        let d = ((target - cur + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+        if (Math.abs(d) > step) d = Math.sign(d) * step;
+        return cur + d;
+      }
+
       function hasLineOfSight(x0, y0, x1, y1) {
         const dx = x1 - x0;
         const dy = y1 - y0;
@@ -2116,7 +2439,7 @@
           const cx = Math.floor(x0 + dx * t);
           const cy = Math.floor(y0 + dy * t);
           const tile = grid[idx(cx, cy)];
-          if (tile === WALL) return false;
+          if (tile === WALL || (tile === DOOR && doorShut(cx, cy))) return false;
           if (tile === BUSH && !(cx === tx && cy === ty)) return false;
         }
         if (inBounds(tx, ty) && grid[idx(tx, ty)] === BUSH && !witnessedHere) {
@@ -2489,7 +2812,7 @@
       function summonDirectorGuards(boss, points) {
         // Summon budget in guard points: normal guard = 1, special guard = 2
         const plan = [];
-        const specials = ['elite', 'burst', 'shotgun', 'ricochet', 'melee'];
+        const specials = ['elite', 'burst', 'shotgun', 'ricochet', 'melee', 'homing', 'sniper', 'grenade'];
         let left = points;
         while (left > 0) {
           if (left >= 2 && Math.random() < 0.5) { plan.push(specials[Math.floor(Math.random() * specials.length)]); left -= 2; }
@@ -2821,6 +3144,13 @@
           } else if (f.kind === 'shock') {
             ctx.strokeStyle = `rgba(255, 179, 71, ${1 - k})`; ctx.lineWidth = 5 * (1 - k) + 1;
             ctx.beginPath(); ctx.arc(f.x * TILE, f.y * TILE, (0.5 + k * DIRECTOR_SLAM_R) * TILE, 0, Math.PI * 2); ctx.stroke();
+          } else if (f.kind === 'tracer') {
+            ctx.lineCap = 'round';
+            ctx.globalAlpha = 1 - k;
+            ctx.strokeStyle = f.color || '#ff4040'; ctx.lineWidth = 8 * (1 - k) + 2;
+            ctx.beginPath(); ctx.moveTo(f.x0 * TILE, f.y0 * TILE); ctx.lineTo(f.x1 * TILE, f.y1 * TILE); ctx.stroke();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2 * (1 - k) + 0.8;
+            ctx.beginPath(); ctx.moveTo(f.x0 * TILE, f.y0 * TILE); ctx.lineTo(f.x1 * TILE, f.y1 * TILE); ctx.stroke();
           } else if (f.kind === 'poof') {
             ctx.fillStyle = `rgba(230, 220, 255, ${0.7 * (1 - k)})`;
             ctx.beginPath(); ctx.arc(f.x * TILE, f.y * TILE, (0.2 + k * 0.7) * TILE, 0, Math.PI * 2); ctx.fill();
@@ -2836,7 +3166,7 @@
       // If that doesn't clear the jam they ghost through each other as a last resort.
       const guardPairOverlap = new Map();
       const GOAL_FIELDS = ['state', 'alertT', 'target', 'path', 'repath', 'pathCacheKey', 'pathCacheTime', 'lastSeen', 'lastSeenTime', 'focus',
-        'sweeping', 'arrived', 'lookTimer', 'lookAngle', 'rushDone', 'rushStay', 'rushHold', 'rushSpot', 'rushIdx', 'bushTarget', 'bushShotsLeft'];
+        'sweeping', 'arrived', 'lookTimer', 'lookAngle', 'rushDone', 'rushStay', 'rushHold', 'rushSpot', 'rushIdx', 'rushWay', 'bushTarget', 'bushShotsLeft'];
       function guardIntentDir(g) {
         let wx = null, wy = null;
         if (g.path && g.path.length) { wx = g.path[0][0] + 0.5; wy = g.path[0][1] + 0.5; }
@@ -3138,7 +3468,7 @@
         }
       }
 
-      const sightMemo = new Int8Array(COLS * ROWS);
+      let sightMemo = new Int8Array(COLS * ROWS);
       function updateGuessProb() {
         sightMemo.fill(-1);
         const inAnyGuardSight = (x, y) => {
@@ -3167,11 +3497,29 @@
           for (let x = 0; x < COLS; x++) {
             const i = idx(x, y);
             baseProb[i] = (isBotWalkable(x, y) && !inAnyGuardSight(x, y))
-              ? hideScore[i] * (checkedAt[i] > -900 ? 0.08 : 1)
+              ? hideScore[i] * (1 + WANDER_HEAT_RATE * Math.max(0, simTime - Math.max(checkedAt[i], 0)))
               : 0;
           }
         }
         guessProb.set(baseProb);
+        for (const g of guards) { // Guard Spacer zones: the guess inside a calm guard's zone is pushed up so the whole zone gets scouted
+          if (g.dead || g.alertT > 0) continue;
+          const z = getGuardZone(g);
+          if (!z) continue;
+          // a sitting guard's zone is everything it can see from its post (sight range + line of sight)
+          let zCells = z.cells;
+          if (z.anchored) {
+            const sm = sitViewMask(g);
+            if (!sm) continue;
+            if (!g.sitCells) { g.sitCells = []; for (let i = 0; i < sm.length; i++) if (sm[i]) g.sitCells.push(i); }
+            zCells = g.sitCells;
+          }
+          for (const ci of zCells) {
+            if (baseProb[ci] <= 0) continue;
+            const v = hideScore[ci] * (1 + ZONE_HEAT_RATE * Math.max(0, simTime - Math.max(checkedAt[ci], 0))) * ZONE_GUESS_BOOST;
+            if (v > guessProb[ci]) guessProb[ci] = v;
+          }
+        }
         for (const g of guards) {
           if (g.dead || !(g.alertT > 0 && g.focus)) continue;
           if (!g.guess) g.guess = new Float32Array(COLS * ROWS);
@@ -3179,18 +3527,36 @@
           const reachDist = bfs(Math.floor(f.x), Math.floor(f.y)).dist;
           const maxReach = PLAYER_SPEED * Math.max(0, simTime - f.t) + 1.5;
           const splen = Math.hypot(f.vx || 0, f.vy || 0);
+          // "Away" map: the player was spotted by the guard side, so they flee AWAY from where the guard stood when
+          // the alert began. Measure path distance from that origin (once per alert) and demote cells that lie
+          // closer to it than the last-seen spot (i.e. backtracking toward the guard).
+          if (g._focusRef !== f) {
+            g._focusRef = f;
+            const ox = Math.max(0, Math.min(COLS - 1, Math.floor(g.x)));
+            const oy = Math.max(0, Math.min(ROWS - 1, Math.floor(g.y)));
+            g._awayDist = bfs(ox, oy).dist;
+          }
+          const awayDist = g._awayDist;
+          const awayBase = awayDist[idx(Math.floor(f.x), Math.floor(f.y))];
           g.guess.fill(0);
+          const sit = sitViewMask(g);
           for (let y = 0; y < ROWS; y++) {
             for (let x = 0; x < COLS; x++) {
               if (!isBotWalkable(x, y) || inAnyGuardSight(x, y)) continue;
               const i = idx(x, y);
               if (reachDist[i] < 0 || reachDist[i] > maxReach) continue;
-              let weight = hideScore[i];
+              if (sit && !sit[i]) continue;
+              let weight = hideScore[i] * Math.pow(1 + NEAR_GUESS_K / (1 + reachDist[i]), 3);
               const vdx = x + 0.5 - f.x, vdy = y + 0.5 - f.y;
               const vlen = Math.hypot(vdx, vdy);
               if (vlen > 0.01 && splen > 0.01) {
                 const align = (vdx * f.vx + vdy * f.vy) / (vlen * splen);
-                weight *= 1 + 0.75 * Math.max(0, align);
+                // forward bonus is now strong enough to compete with the proximity term; cells behind get demoted
+                weight *= align >= 0 ? 1 + 1.6 * align : 0.45 + 0.55 * (1 + align);
+              }
+              if (awayBase >= 0 && awayDist[i] >= 0) {
+                const delta = awayDist[i] - awayBase; // < 0: closer to the guard's origin than the last-seen spot = backward
+                weight *= delta >= 0 ? 1 + 0.06 * Math.min(delta, 10) : Math.max(0.12, 1 + 0.14 * delta);
               }
               if (checkedAt[i] > f.t) weight *= 0.08;
               g.guess[i] = weight;
@@ -3260,15 +3626,19 @@
         return g.zone;
       }
 
-      // Facing for a pinned guard: scan outward from the post and pick the direction with the most open
-      // tiles plus the most guess-map tiles (hideable tiles no guard has looked at yet).
+      // Facing for a pinned guard: scan outward from the post. Every direction is scored by how much open ground
+      // and unwatched (guess-map) ground it shows, then weighted by how long THIS guard has gone without looking
+      // that way, so it rotates through all its approaches (incl. a glance behind) instead of staring at one spot.
+      const POST_SECTORS = 32;
       function guardPostAngle(g) {
         const ox = g.home.x + 0.5, oy = g.home.y + 0.5;
         const range = g.sight || SIGHT_RANGE;
         const fov = guardFov(g);
-        let bestA = g.facing, bestScore = -1;
-        for (let k = 0; k < 32; k++) {
-          const a = (k / 32) * Math.PI * 2;
+        if (!g.postSeen) g.postSeen = new Float32Array(POST_SECTORS).fill(-30);
+        const score = new Float32Array(POST_SECTORS);
+        let bestK = -1, bestScore = -1;
+        for (let k = 0; k < POST_SECTORS; k++) {
+          const a = (k / POST_SECTORS) * Math.PI * 2;
           const seen = new Set();
           let open = 0, guess = 0;
           for (const off of [-0.8, -0.4, 0, 0.4, 0.8]) {
@@ -3282,18 +3652,45 @@
               seen.add(ti);
               if (isBotWalkable(tx, ty)) {
                 open++;
-                if (hideScore[ti] > 0 && checkedAt[ti] <= -900) guess++;
+                if (hideScore[ti] > 0) guess += (checkedAt[ti] <= -900 ? 1 : 0) + Math.min(8, ZONE_HEAT_RATE * Math.max(0, simTime - Math.max(checkedAt[ti], 0)));
               }
             }
           }
-          const score = open + guess * 2.5 + Math.random() * 0.05;
-          if (score > bestScore) { bestScore = score; bestA = a; }
+          const age = Math.min(20, Math.max(0, simTime - g.postSeen[k]));
+          // staleness multiplier 0.25 (just looked) .. 1.5 (not looked in 20s); dead-end walls still get an occasional glance
+          score[k] = (open + guess * 2.5 + 2) * (0.25 + 1.25 * age / 20) + Math.random() * 0.3;
+          if (score[k] > bestScore) { bestScore = score[k]; bestK = k; }
         }
-        return bestA;
+        // mark everything inside this gaze cone as freshly watched
+        const half = Math.ceil(fov / (Math.PI * 2 / POST_SECTORS));
+        for (let o = -half; o <= half; o++) g.postSeen[(bestK + o + POST_SECTORS) % POST_SECTORS] = simTime;
+        return (bestK / POST_SECTORS) * Math.PI * 2;
+      }
+
+      // A sitting guard (Guard Spacer on its spawn tile) only ever searches what it can see from its post
+      function sitViewMask(g) {
+        if (g.kind === 'boss3') return null;
+        const z = getGuardZone(g);
+        if (!z || !z.anchored) return null;
+        if (!g.sitMask) {
+          const m = new Uint8Array(COLS * ROWS);
+          const hx = g.home.x + 0.5, hy = g.home.y + 0.5, R = g.sight || SIGHT_RANGE;
+          for (let y = Math.max(0, Math.floor(hy - R)); y <= Math.min(ROWS - 1, Math.ceil(hy + R)); y++) {
+            for (let x = Math.max(0, Math.floor(hx - R)); x <= Math.min(COLS - 1, Math.ceil(hx + R)); x++) {
+              if (Math.hypot(x + 0.5 - hx, y + 0.5 - hy) > R) continue;
+              if (hasLineOfSight(hx, hy, x + 0.5, y + 0.5)) m[idx(x, y)] = 1;
+            }
+          }
+          m[idx(g.home.x, g.home.y)] = 1;
+          g.sitMask = m;
+        }
+        return g.sitMask;
       }
 
       function chooseSearchTarget(g) {
         const searchField = (g.alertT > 0 && g.guess) ? g.guess : baseProb;
+        const sit = g.alertT > 0 ? sitViewMask(g) : null;
+        const alertSearch = g.alertT > 0 && !!g.guess;
         const sx = Math.floor(g.x);
         const sy = Math.floor(g.y);
 
@@ -3308,9 +3705,9 @@
             if (!isGuardWalkable(x, y) || !canPlayerOccupy(x + 0.5, y + 0.5, GUARD_RADIUS * 0.9)) continue;
             const dist = Math.abs(x - sx) + Math.abs(y - sy);
             if (dist < 2) continue;
-            let score = (0.4 + (maxP > 0 ? 0.6 * baseProb[ci] / maxP : 0.3)) * Math.min(1, dist / 8);
-            if (checkedAt[ci] > -900) score *= 0.25 + 0.75 * Math.min(1, (simTime - checkedAt[ci]) / 25);
-            score *= 0.6 + Math.random() * 0.8;
+            // uncapped: the longer a zone tile goes unchecked, the more it is worth, so the guard has to scout every tile of its zone
+            let score = (1 + ZONE_HEAT_RATE * Math.max(0, simTime - Math.max(checkedAt[ci], 0))) * (0.5 + 0.5 * Math.min(3, hideScore[ci])) * Math.min(1, dist / 6);
+            score *= 0.85 + Math.random() * 0.3;
             if (score > bestZScore) { bestZScore = score; bestZ = ci; }
           }
           if (bestZ < 0) { g.path = []; g.target = null; return; }
@@ -3322,17 +3719,32 @@
 
         let bestIdx = -1;
         let bestScore = -1;
-        const step = 2;
+        const step = (sit || alertSearch) ? 1 : 2;
+        // After the exit blockade every guard hunts the part of the level beyond its own way, so together they cover every route.
+        // If a guard is down, the region it was covering becomes fair game for the rest.
+        let regMul = null;
+        if (exitRush && g.huntWay != null && g.alertT <= 0 && exitWays.region) {
+          const covered = new Set();
+          for (const o of guards) if (o !== g && !o.dead && o.huntWay != null) covered.add(o.huntWay);
+          regMul = j => j === g.huntWay ? 1.6 : (j < 0 ? 0.5 : (covered.has(j) ? 0.12 : 0.9));
+        }
 
         for (let y = 1; y < ROWS - 1; y += step) {
           for (let x = 1; x < COLS - 1; x += step) {
             if (!isBotWalkable(x, y)) continue;
             const i = idx(x, y);
+            if (sit && !sit[i]) continue;
             const prob = searchField[i];
             if (prob <= 0) continue;
             const manhattan = Math.abs(x - sx) + Math.abs(y - sy) + 2;
-            if (manhattan < 7) continue;
+            if (manhattan < (sit ? 3 : (alertSearch ? 4 : 7))) continue; // chasing guards may check hiding spots right next to them
             let score = prob / manhattan;
+            if (regMul) score *= regMul(exitWays.region[i]);
+            if (alertSearch) { // don't turn around to search behind the direction the guard is already facing
+              const bx = x + 0.5 - g.x, by = y + 0.5 - g.y;
+              const bl = Math.hypot(bx, by);
+              if (bl > 0.01) score *= 0.55 + 0.225 * (1 + (bx * Math.cos(g.facing) + by * Math.sin(g.facing)) / bl);
+            }
             if (checkedAt[i] > -900) score *= 0.25 + 0.75 * Math.min(1, (simTime - checkedAt[i]) / 25);
             let closerTeammate = false;
             for (const other of guards) {
@@ -3350,6 +3762,7 @@
           }
         }
 
+        if (bestIdx < 0 && sit) { g.path = []; g.target = null; return; }
         if (bestIdx < 0) {
           for (let tries = 0; tries < 24; tries++) {
             const rx = 1 + Math.floor(Math.random() * (COLS - 2));
@@ -3586,11 +3999,285 @@
         if (!bench.active) sfx.shot();
       }
 
+      // ---- Sniper: hitscan that leads your movement, with a visible laser and a 0.5s lock-in so it stays dodgeable ----
+      const SNIPER_LEAD_TIME = SNIPER_LOCK_TIME * 0.9; // aims slightly short of a perfect lead, so a steady runner is not guaranteed a hit
+      const SNIPER_NOTICE_TIME = 0.3;  // "noticed you" beat: the beam fades in and holds still before it starts to move
+      const SNIPER_AIM_W = 5.5;        // stiffness of the aim spring while tracking (lower = lazier, smoother)
+      const SNIPER_LOCK_W = 14;        // stiffness after lock: the beam settles quickly and then stays put
+      const SNIPER_MAX_W = 4;          // max aim speed, rad/s
+      const SNIPER_LOCK_HZ = 16;       // blink rate once the shot is locked
+      const angDelta = (from, to) => ((to - from + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      // The aim is a critically damped spring chasing a lead point built from a low-passed copy of the player's velocity.
+      // No snapping or jitter: it eases in, eases out, and lags a little behind sudden direction changes (fairer for the player).
+      function sniperTick(g, dt) {
+        dt = Math.min(dt, 0.05);
+        const total = WINDUP_TIME * (g.aimMul || 1);
+        const elapsed = total - g.windupTimer;
+        if (g.snipeAim == null) {
+          const t0 = g.bushTarget || player;
+          g.snipeAim = g.facing; g.snipeW = 0; g.snipeRate = 0; g.snipeTgt = null; g.laserPh = 0;
+          g.snipeVx = t0 === player ? player.vx : 0; g.snipeVy = t0 === player ? player.vy : 0;
+        }
+        let acc;
+        if (!g.snipeLocked) {
+          const t = g.bushTarget || player, isP = t === player;
+          const kv = 1 - Math.exp(-8 * dt);
+          g.snipeVx += ((isP ? player.vx : 0) - g.snipeVx) * kv;
+          g.snipeVy += ((isP ? player.vy : 0) - g.snipeVy) * kv;
+          let cx = t.x, cy = t.y;
+          for (let k = 1; k <= 8; k++) { // predicted spot, stopping at walls the player cannot walk through
+            const nx = t.x + g.snipeVx * SNIPER_LEAD_TIME * k / 8, ny = t.y + g.snipeVy * SNIPER_LEAD_TIME * k / 8;
+            if (!canPlayerOccupy(nx, ny, 0.25)) break;
+            cx = nx; cy = ny;
+          }
+          g.snipeLead = Math.hypot(cx - g.x, cy - g.y); // for the reticle
+          const tgt = Math.atan2(cy - g.y, cx - g.x);
+          if (g.snipeTgt == null) g.snipeTgt = tgt;
+          const raw = angDelta(g.snipeTgt, tgt) / Math.max(dt, 1e-3);
+          g.snipeRate += (Math.max(-5, Math.min(5, raw)) - g.snipeRate) * (1 - Math.exp(-10 * dt));
+          g.snipeTgt = tgt;
+          if (elapsed < SNIPER_NOTICE_TIME) acc = -2 * SNIPER_AIM_W * g.snipeW;
+          else acc = SNIPER_AIM_W * SNIPER_AIM_W * angDelta(g.snipeAim, tgt) + 2 * SNIPER_AIM_W * (g.snipeRate - g.snipeW);
+          if (g.windupTimer <= SNIPER_LOCK_TIME) {
+            g.snipeLocked = true;
+            g.snipeAngle = g.snipeAim + g.snipeW * 0.08; // lock where the beam already is (plus a tiny coast), never somewhere new
+            if (!bench.active) playTone({ freq: 1600, duration: 0.07, type: 'square', gain: 0.05, lp: 3000 });
+          }
+        } else {
+          acc = SNIPER_LOCK_W * SNIPER_LOCK_W * angDelta(g.snipeAim, g.snipeAngle) - 2 * SNIPER_LOCK_W * g.snipeW;
+        }
+        g.snipeW = Math.max(-SNIPER_MAX_W, Math.min(SNIPER_MAX_W, g.snipeW + acc * dt));
+        g.snipeAim += g.snipeW * dt;
+        // blink gets quicker as the shot approaches, fastest once locked
+        const prog = Math.min(1, Math.max(0, elapsed / Math.max(0.01, total - SNIPER_LOCK_TIME)));
+        const hz = g.snipeLocked ? SNIPER_LOCK_HZ : 2.5 + 5.5 * prog;
+        g.laserPh = (g.laserPh || 0) + dt * hz * Math.PI * 2;
+      }
+      function fireSniper(g) {
+        const a = (g.snipeLocked && g.snipeAngle != null) ? g.snipeAngle : g.facing;
+        const c = Math.cos(a), s = Math.sin(a);
+        const ox = g.x + c * 0.4, oy = g.y + s * 0.4;
+        let d = 0;
+        while (d < SNIPER_MAX_RANGE) {
+          if (blocksBullet(Math.floor(ox + c * (d + 0.1)), Math.floor(oy + s * (d + 0.1)))) break;
+          d += 0.1;
+        }
+        const ex = ox + c * d, ey = oy + s * d;
+        const px = player.x - ox, py = player.y - oy;
+        const proj = Math.max(0, Math.min(d, px * c + py * s));
+        const dist = Math.hypot(px - c * proj, py - s * proj);
+        fx.push({ kind: 'tracer', x0: ox, y0: oy, x1: ex, y1: ey, t: 0, dur: 0.28, color: GUARD_KINDS.sniper.color });
+        if (!bench.active) {
+          impactFx(ex, ey, '#ffd9a0', false);
+          playTone({ freq: 1900, endFreq: 140, duration: 0.2, type: 'sawtooth', gain: 0.12, lp: 3200 });
+          playNoiseBurst(0.12, 0.12, 2600);
+        }
+        g.snipeLocked = false; g.snipeAngle = null; g.snipeAim = null;
+        if (gameState === 'playing' && dist < SNIPER_HIT_R) {
+          gameState = 'lost';
+          playerPopped = true;
+          if (!bench.active) sfx.lose();
+          setStatus('Sniped! The laser locks onto where you are heading - change direction after it locks. Press R to try again.');
+        }
+      }
+      function drawSniperLaser(g) {
+        const locked = !!g.snipeLocked;
+        const a = g.snipeAim != null ? g.snipeAim : g.facing;
+        const c = Math.cos(a), s = Math.sin(a);
+        let d = 0.4;
+        while (d < SNIPER_MAX_RANGE) { if (blocksBullet(Math.floor(g.x + c * (d + 0.15)), Math.floor(g.y + s * (d + 0.15)))) break; d += 0.15; }
+        const total = WINDUP_TIME * (g.aimMul || 1);
+        const elapsed = total - (g.windupTimer || 0);
+        const p = Math.min(1, Math.max(0, elapsed / Math.max(0.01, total - SNIPER_LOCK_TIME))); // 0..1 until lock
+        const F = Math.min(1, Math.max(0, elapsed / SNIPER_NOTICE_TIME)); // fade-in so the beam never pops on
+        const x0 = g.x * TILE, y0 = g.y * TILE, x1 = (g.x + c * d) * TILE, y1 = (g.y + s * d) * TILE;
+        const on = Math.min(1, Math.max(0, Math.sin(g.laserPh || 0) * 2.5 + 0.7)); // soft-edged blink
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#ff3030';
+        const line = () => { ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
+        if (locked) {
+          ctx.globalAlpha = F * (0.05 + 0.22 * on); ctx.lineWidth = 8; line();
+          ctx.globalAlpha = F * (0.18 + 0.62 * on); ctx.lineWidth = 2; line();
+          ctx.strokeStyle = '#ffd0d0'; ctx.globalAlpha = F * 0.5 * on; ctx.lineWidth = 0.8; line();
+        } else {
+          ctx.globalAlpha = F * (0.04 + (0.14 + 0.3 * p) * on); ctx.lineWidth = 5; line();
+          ctx.globalAlpha = F * (0.1 + (0.3 + 0.4 * p) * on); ctx.lineWidth = 1.4 + 0.6 * p; line();
+        }
+        // reticle on the predicted impact point: a wide ring that closes in as the lock approaches
+        const lead = Math.min(d - 0.1, Math.max(0.6, g.snipeLead || d));
+        const rx = (g.x + c * lead) * TILE, ry = (g.y + s * lead) * TILE;
+        const rr = TILE * (locked ? SNIPER_HIT_R : 0.3 + 0.7 * (1 - p));
+        ctx.strokeStyle = locked ? '#ff5050' : '#ff7a7a'; ctx.lineWidth = locked ? 2 : 1.4;
+        ctx.globalAlpha = F * ((locked ? 0.35 : 0.15) + (locked ? 0.6 : 0.4) * on);
+        ctx.beginPath(); ctx.arc(rx, ry, rr, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(rx - rr * 1.5, ry); ctx.lineTo(rx - rr * 0.6, ry); ctx.moveTo(rx + rr * 0.6, ry); ctx.lineTo(rx + rr * 1.5, ry);
+        ctx.moveTo(rx, ry - rr * 1.5); ctx.lineTo(rx, ry - rr * 0.6); ctx.moveTo(rx, ry + rr * 0.6); ctx.lineTo(rx, ry + rr * 1.5); ctx.stroke();
+        if (locked) { ctx.fillStyle = '#ff3030'; ctx.globalAlpha = F * (0.5 + 0.5 * on); ctx.beginPath(); ctx.arc(rx, ry, 2.2, 0, Math.PI * 2); ctx.fill(); }
+        ctx.fillStyle = '#ff6060'; ctx.globalAlpha = F * (0.15 + 0.6 * on);
+        ctx.beginPath(); ctx.arc(x1, y1, locked ? 3.2 : 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      // ---- Grenade: lobbed over walls, danger circle on the ground, blast is stopped by walls ----
+      function throwGrenade(g, t) {
+        let tx = t.x, ty = t.y;
+        const d = Math.hypot(tx - g.x, ty - g.y);
+        if (d > GRENADE_MAX) { tx = g.x + (tx - g.x) / d * GRENADE_MAX; ty = g.y + (ty - g.y) / d * GRENADE_MAX; }
+        grenades.push({ x0: g.x, y0: g.y, x1: tx, y1: ty, t: 0, flight: GRENADE_FLIGHT + 0.025 * Math.min(d, GRENADE_MAX) });
+        if (!bench.active) { playTone({ freq: 220, endFreq: 520, duration: 0.18, type: 'triangle', gain: 0.08 }); playNoiseBurst(0.1, 0.06, 1400); }
+      }
+      function explodeGrenade(gr) {
+        if (!bench.active) {
+          spawnBurst(gr.x1, gr.y1, '#ffb347', 36, 4.5, 0.7);
+          spawnBurst(gr.x1, gr.y1, '#ff5a3c', 20, 3, 0.55);
+          fxRing(gr.x1, gr.y1, '#ffd9a0', 0.2, GRENADE_RADIUS, 0.35, 5, 0.95);
+          fxSparks(gr.x1, gr.y1, '#fff3b0', 18, 7, 0.5);
+          playTone({ freq: 140, endFreq: 34, duration: 0.5, type: 'sine', gain: 0.22 });
+          playNoiseBurst(0.35, 0.2, 900);
+          if (typeof addShake === 'function') addShake(5);
+        }
+        const d = Math.hypot(player.x - gr.x1, player.y - gr.y1);
+        if (gameState === 'playing' && d < GRENADE_RADIUS && (d < 0.9 || hasShotLineOfSight(gr.x1, gr.y1, player.x, player.y))) {
+          gameState = 'lost';
+          playerPopped = true;
+          if (!bench.active) sfx.lose();
+          setStatus('Blown up by a grenade! Leave the red circle, or put a wall between you and the blast. Press R to try again.');
+        }
+      }
+      function updateGrenades(dt) {
+        for (let i = grenades.length - 1; i >= 0; i--) {
+          const gr = grenades[i];
+          gr.t += dt;
+          if (gr.t >= gr.flight + GRENADE_FUSE) { grenades.splice(i, 1); explodeGrenade(gr); if (gameState !== 'playing') return; }
+        }
+      }
+      function drawGrenades() {
+        for (const gr of grenades) {
+          const landed = gr.t >= gr.flight;
+          const fuseP = landed ? Math.min(1, (gr.t - gr.flight) / GRENADE_FUSE) : 0;
+          const R = GRENADE_RADIUS * TILE, cx = gr.x1 * TILE, cy = gr.y1 * TILE;
+          ctx.save();
+          ctx.fillStyle = `rgba(255, 70, 50, ${0.06 + 0.2 * (landed ? fuseP : (gr.t / gr.flight) * 0.25)})`;
+          ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 90, 70, 0.9)'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+          ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+          ctx.setLineDash([]);
+          if (landed) { ctx.strokeStyle = 'rgba(255, 220, 160, 0.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, R * fuseP, 0, Math.PI * 2); ctx.stroke(); }
+          const p = Math.min(1, gr.t / gr.flight);
+          const gx = (gr.x0 + (gr.x1 - gr.x0) * p) * TILE, gy = (gr.y0 + (gr.y1 - gr.y0) * p) * TILE;
+          const h = landed ? 0 : Math.sin(p * Math.PI) * TILE * 1.4;
+          ctx.fillStyle = 'rgba(0,0,0,0.35)';
+          ctx.beginPath(); ctx.ellipse(gx, gy + 2, 5, 2.4, 0, 0, Math.PI * 2); ctx.fill();
+          const blink = landed && fuseP > 0.45 && Math.floor(performance.now() / 90) % 2 === 0;
+          ctx.fillStyle = blink ? '#ff4a3a' : GUARD_KINDS.grenade.color;
+          ctx.strokeStyle = '#1a1208'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(gx, gy - h, 4.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // ---- Ricochet prediction: fan of bounce rays, find one that passes through where the player is expected to be ----
+      const RB_MAXS = 110000, RB_ANGLES = 540, RB_STEP = 0.12, RB_LEN = 20;
+      const rbX = new Float32Array(RB_MAXS), rbY = new Float32Array(RB_MAXS), rbL = new Float32Array(RB_MAXS);
+      const rbA = new Int16Array(RB_MAXS), rbB = new Uint8Array(RB_MAXS), rbNext = new Int32Array(RB_MAXS);
+      let rbHead = new Int32Array(COLS * ROWS);
+      function rbTrace(ox, oy, ang, maxB, maxLen, record, pts) {
+        let x = ox, y = oy, dx = Math.cos(ang), dy = Math.sin(ang), len = 0, b = 0, guardN = 0;
+        while (len < maxLen && guardN++ < 3000) {
+          const nx = x + dx * RB_STEP, ny = y + dy * RB_STEP;
+          if (blocksBullet(Math.floor(nx), Math.floor(ny))) {
+            if (b >= maxB) break;
+            const hitX = blocksBullet(Math.floor(nx), Math.floor(y)); // same reflection rule as the real bullet
+            const hitY = blocksBullet(Math.floor(x), Math.floor(ny));
+            if (hitX && !hitY) dx = -dx; else if (hitY && !hitX) dy = -dy; else { dx = -dx; dy = -dy; }
+            b++;
+            if (pts) pts.push({ x, y });
+            continue;
+          }
+          x = nx; y = ny; len += RB_STEP;
+          if (record) record(x, y, len, b);
+        }
+        return { x, y, len, b };
+      }
+      function findRicochetSolution(g) {
+        const cands = [];
+        const f = g.focus;
+        if (f) { // where the player was last seen, pushed along their last heading
+          const age = Math.min(1.4, Math.max(0, simTime - f.t));
+          let cx = f.x, cy = f.y;
+          for (let k = 1; k <= 6; k++) {
+            const nx = f.x + (f.vx || 0) * age * k / 6, ny = f.y + (f.vy || 0) * age * k / 6;
+            if (!canPlayerOccupy(nx, ny, 0.25)) break;
+            cx = nx; cy = ny;
+          }
+          cands.push({ x: cx, y: cy });
+          if (Math.hypot(cx - f.x, cy - f.y) > 0.4) cands.push({ x: f.x, y: f.y });
+        }
+        if (g.guess) { // the guard's own hiding-spot estimate
+          const top = [];
+          for (let i = 0; i < g.guess.length; i++) {
+            const w = g.guess[i];
+            if (w <= 0) continue;
+            const x = i % COLS, y = (i / COLS) | 0;
+            const d = Math.hypot(x + 0.5 - g.x, y + 0.5 - g.y);
+            if (d > 16 || d < 1.5) continue;
+            top.push({ x: x + 0.5, y: y + 0.5, w });
+          }
+          top.sort((a, b) => b.w - a.w);
+          for (let k = 0; k < Math.min(8, top.length); k++) cands.push(top[k]);
+        }
+        if (!cands.length) return null;
+        rbHead.fill(-1);
+        let n = 0;
+        const rec = (x, y, len, b) => {
+          if (n >= RB_MAXS) return;
+          const ci = Math.floor(y) * COLS + Math.floor(x);
+          rbX[n] = x; rbY[n] = y; rbL[n] = len; rbB[n] = b; rbA[n] = rbCur; rbNext[n] = rbHead[ci]; rbHead[ci] = n; n++;
+        };
+        let rbCur = 0;
+        for (let a = 0; a < RB_ANGLES; a++) { rbCur = a; rbTrace(g.x, g.y, a / RB_ANGLES * Math.PI * 2, RICOCHET_BOUNCES, RB_LEN, rec, null); }
+        for (const c of cands) {
+          const cx = Math.floor(c.x), cy = Math.floor(c.y);
+          let best = null;
+          for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+            const nx = cx + ox, ny = cy + oy;
+            if (!inBounds(nx, ny)) continue;
+            for (let s = rbHead[ny * COLS + nx]; s >= 0; s = rbNext[s]) {
+              if (Math.hypot(rbX[s] - c.x, rbY[s] - c.y) > 0.28) continue;
+              const score = rbB[s] * 4 + rbL[s] * 0.12;
+              if (!best || score < best.score) best = { score, a: rbA[s], b: rbB[s], len: rbL[s] };
+            }
+          }
+          if (best) {
+            const ang = best.a / RB_ANGLES * Math.PI * 2;
+            const pts = [{ x: g.x, y: g.y }];
+            const end = rbTrace(g.x, g.y, ang, RICOCHET_BOUNCES, best.len, null, pts);
+            pts.push({ x: end.x, y: end.y });
+            return { angle: ang, bounces: best.b, pts, tx: c.x, ty: c.y };
+          }
+        }
+        return null;
+      }
+      function drawBounceTelegraph(g) {
+        const p = g.bounceAim.pts;
+        if (!p || p.length < 2) return;
+        const k = Math.min(1, Math.max(0, 1 - (g.windupTimer || 0) / (WINDUP_TIME * 0.9 * (g.aimMul || 1))));
+        ctx.save();
+        ctx.strokeStyle = '#7dffa8'; ctx.globalAlpha = 0.3 + 0.5 * k; ctx.lineWidth = 1.6; ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        p.forEach((q, i) => { if (i === 0) ctx.moveTo(q.x * TILE, q.y * TILE); else ctx.lineTo(q.x * TILE, q.y * TILE); });
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(g.bounceAim.tx * TILE, g.bounceAim.ty * TILE, TILE * 0.3, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+
       function fireGuardBullet(g) {
         const aimTarget = g.bushTarget || player;
         const aim = g.kind === 'shotgun' ? g.facing : Math.atan2(aimTarget.y - g.y, aimTarget.x - g.x);
         const keepFiringRicochet = g.kind === 'ricochet' || g.kind === 'boss2' || g.kind === 'boss3';
-        if (!keepFiringRicochet && !hasShotLineOfSight(g.x, g.y, aimTarget.x, aimTarget.y)) {
+        if (!keepFiringRicochet && !(g.kind === 'sniper' && g.snipeLocked) && !hasShotLineOfSight(g.x, g.y, aimTarget.x, aimTarget.y)) {
           g.windingUp = false;
           g.bushTarget = null;
           return;
@@ -3599,7 +4286,26 @@
           bossFire(g);
           return;
         }
-        if (g.kind === 'burst') {
+        if (g.kind === 'sniper') {
+          fireSniper(g);
+          g.shotCooldown = SNIPER_COOLDOWN;
+        } else if (g.kind === 'grenade') {
+          throwGrenade(g, aimTarget);
+          g.shotCooldown = GRENADE_COOLDOWN;
+        } else if (g.kind === 'homing') {
+          bullets.push({
+            x: g.x + Math.cos(aim) * 0.42,
+            y: g.y + Math.sin(aim) * 0.42,
+            vx: Math.cos(aim) * HOMING_SPEED,
+            vy: Math.sin(aim) * HOMING_SPEED,
+            life: HOMING_LIFE,
+            color: GUARD_KINDS.homing.color,
+            r: 0.2,
+            homing: true,
+            age: 0
+          });
+          g.shotCooldown = SHOT_COOLDOWN * 2;
+        } else if (g.kind === 'burst') {
           bullets.push({
             x: g.x + Math.cos(aim) * 0.42,
             y: g.y + Math.sin(aim) * 0.42,
@@ -3628,11 +4334,16 @@
           }
           g.shotCooldown = SHOTGUN_COOLDOWN;
         } else if (g.kind === 'ricochet') {
+          // Predictive bounce shot: if the player is out of direct line, aim along a path that bounces off walls onto where they are expected to be
+          let aimR = aim;
+          if (g.bounceAim) aimR = g.bounceAim.angle;
+          else if (!hasShotLineOfSight(g.x, g.y, aimTarget.x, aimTarget.y)) { const sol = findRicochetSolution(g); aimR = sol ? sol.angle : g.facing; }
+          g.bounceAim = null;
           bullets.push({
-            x: g.x + Math.cos(aim) * 0.42,
-            y: g.y + Math.sin(aim) * 0.42,
-            vx: Math.cos(aim) * RICOCHET_SPEED,
-            vy: Math.sin(aim) * RICOCHET_SPEED,
+            x: g.x + Math.cos(aimR) * 0.42,
+            y: g.y + Math.sin(aimR) * 0.42,
+            vx: Math.cos(aimR) * RICOCHET_SPEED,
+            vy: Math.sin(aimR) * RICOCHET_SPEED,
             life: 3.4,
             bounces: RICOCHET_BOUNCES,
             color: GUARD_KINDS.ricochet.color,
@@ -3657,8 +4368,9 @@
       }
 
       const GUARDS_CAMP_EXIT = true; // guards close in on the EXIT once every diamond is collected...
-      const EXIT_STAY_TIME = 7;      // ...but each one only stays this long (+ a little per-guard variation) at the gate, then wanders off
+      const EXIT_STAY_TIME = 9;      // ...but each one only holds its route this long (+ a little per-guard variation), then fans out to hunt
       let exitRush = null; // set while every diamond is collected: guards close in on the EXIT
+
       let exitPosts = [];
       function computeExitPosts(ex, ey) {
         // Walkable cells 3-8 steps from the exit (walking distance), preferably with a clear view of it
@@ -3683,7 +4395,143 @@
         }
         return withLos.length >= 3 ? withLos : any;
       }
+      // ---- Exit blockade ----
+      // Every way into the exit is found by flood-filling outward from it. Any path from the rest of the level to the exit
+      // must cross each distance ring, so the "outward-leading" cells of one ring, grouped into connected pieces, ARE the
+      // separate ways in (a door, a corridor, a wide opening...). Guards are spread over those ways, wider ones get more guards,
+      // and each guard stands in its way facing outward, sweeping across it.
+      const EXIT_WAY_MIN_R = 4, EXIT_WAY_MAX_R = 10;
+      let exitWays = [];
+      function computeExitWays(ex, ey, nGuards) {
+        const dist = new Int16Array(COLS * ROWS).fill(-1);
+        const q = [idx(ex, ey)];
+        dist[q[0]] = 0;
+        for (let h = 0; h < q.length; h++) {
+          const i = q[h], x = i % COLS, y = (i / COLS) | 0, d = dist[i];
+          if (d > EXIT_WAY_MAX_R) continue;
+          for (const [dx, dy] of DIRS4) {
+            const nx = x + dx, ny = y + dy;
+            if (!inBounds(nx, ny) || dist[idx(nx, ny)] >= 0 || !isBotWalkable(nx, ny)) continue;
+            dist[idx(nx, ny)] = d + 1;
+            q.push(idx(nx, ny));
+          }
+        }
+        const ringAt = r => {
+          const cand = [];
+          for (let i = 0; i < dist.length; i++) {
+            if (dist[i] !== r) continue;
+            const x = i % COLS, y = (i / COLS) | 0;
+            for (const [dx, dy] of DIRS4) {
+              const nx = x + dx, ny = y + dy;
+              if (inBounds(nx, ny) && dist[idx(nx, ny)] === r + 1) { cand.push(i); break; }
+            }
+          }
+          const inCand = new Set(cand), seen = new Set(), comps = [];
+          for (const st of cand) {
+            if (seen.has(st)) continue;
+            const comp = [st]; seen.add(st);
+            for (let h = 0; h < comp.length; h++) {
+              const x = comp[h] % COLS, y = (comp[h] / COLS) | 0;
+              for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+                if (!dx && !dy) continue;
+                const nx = x + dx, ny = y + dy;
+                if (!inBounds(nx, ny)) continue;
+                const ni = idx(nx, ny);
+                if (inCand.has(ni) && !seen.has(ni)) { seen.add(ni); comp.push(ni); }
+              }
+            }
+            comps.push(comp);
+          }
+          return comps;
+        };
+        // pick the ring that splits the approaches into the most separate ways we can still cover with the guards we have
+        const cap = Math.max(1, nGuards);
+        let best = null;
+        for (let r = EXIT_WAY_MIN_R; r <= EXIT_WAY_MAX_R; r++) {
+          const comps = ringAt(r);
+          if (!comps.length) continue;
+          const c = comps.length, fits = c <= cap;
+          if (!best || (fits && !best.fits) || (fits && best.fits && c > best.c) || (!fits && !best.fits && c < best.c)) best = { r, comps, c, fits };
+        }
+        if (!best) return [];
+        return best.comps.map(comp => {
+          let sx = 0, sy = 0, ox = 0, oy = 0;
+          const cells = comp.map(i => [i % COLS, (i / COLS) | 0]);
+          for (const [x, y] of cells) {
+            sx += x; sy += y;
+            for (const [dx, dy] of DIRS4) {
+              const nx = x + dx, ny = y + dy;
+              if (inBounds(nx, ny) && dist[idx(nx, ny)] === best.r + 1) { ox += dx; oy += dy; }
+            }
+          }
+          const cx = sx / cells.length + 0.5, cy = sy / cells.length + 0.5;
+          let posts = cells.filter(([x, y]) => canPlayerOccupy(x + 0.5, y + 0.5, GUARD_RADIUS) && isGuardWalkable(x, y));
+          if (!posts.length) posts = cells.filter(([x, y]) => isGuardWalkable(x, y));
+          return { cells, posts, cx, cy, need: Math.max(1, Math.min(3, Math.ceil(cells.length / 7))),
+            angle: (ox || oy) ? Math.atan2(oy, ox) : Math.atan2(cy - ey - 0.5, cx - ex - 0.5) }; // outward = away from the exit
+        }).filter(w => w.posts.length);
+        // Hunting regions: every walkable tile outside the ring belongs to the way it is nearest to (multi-source flood fill),
+        // so after the blockade each guard sweeps the part of the level that lies beyond its own way.
+        const region = new Int8Array(COLS * ROWS).fill(-1);
+        const rq = [];
+        ways.forEach((w, wi) => { for (const [x, y] of w.cells) { const i = idx(x, y); region[i] = wi; rq.push(i); } });
+        for (let h = 0; h < rq.length; h++) {
+          const i = rq[h], x = i % COLS, y = (i / COLS) | 0;
+          for (const [dx, dy] of DIRS4) {
+            const nx = x + dx, ny = y + dy;
+            if (!inBounds(nx, ny)) continue;
+            const ni = idx(nx, ny);
+            if (region[ni] >= 0 || !isBotWalkable(nx, ny)) continue;
+            if (dist[ni] >= 0 && dist[ni] <= best.r) continue; // behind the ring: the exit area itself
+            region[ni] = region[i];
+            rq.push(ni);
+          }
+        }
+        ways.region = region;
+        return ways;
+      }
+      const exitWayCount = i => guards.reduce((n, o) => n + (!o.dead && o.rushWay === i ? 1 : 0), 0);
+      // the way a guard should block: the one with the fewest guards per guard needed (nearest wins ties)
+      function exitWayFor(g) {
+        if (g.rushWay != null && exitWays[g.rushWay]) return exitWays[g.rushWay];
+        let bi = -1, bs = Infinity;
+        for (let i = 0; i < exitWays.length; i++) {
+          if (g.rushBadWay === i && exitWays.length > 1) continue; // couldn't reach that one: try another
+          const w = exitWays[i];
+          let n = 0;
+          for (const o of guards) if (o !== g && !o.dead && o.rushWay === i) n++;
+          const score = n / w.need + Math.hypot(w.cx - g.x, w.cy - g.y) * 0.002;
+          if (score < bs) { bs = score; bi = i; }
+        }
+        g.rushWay = bi >= 0 ? bi : null;
+        g.rushSpot = null;
+        return bi >= 0 ? exitWays[bi] : null;
+      }
+      // a guard standing in an over-staffed way while another way has nobody (e.g. its guard was stabbed) moves over
+      function exitWayNeedsMe(g) {
+        const mine = g.rushWay;
+        if (mine == null || exitWays.length < 2 || exitWayCount(mine) <= exitWays[mine].need) return false;
+        for (let i = 0; i < exitWays.length; i++) if (i !== mine && exitWayCount(i) === 0) return true;
+        return false;
+      }
       function exitPostFor(g) {
+        if (exitWays.length) {
+          const w = exitWayFor(g);
+          if (w) {
+            if (!g.rushSpot) { // spread guards of the same way along it: far from its mates, near the middle of the way
+              const mates = guards.filter(o => o !== g && !o.dead && o.rushWay === g.rushWay && o.rushSpot).map(o => o.rushSpot);
+              let best = null, bs = -Infinity;
+              for (const c of w.posts) {
+                let m = Infinity;
+                for (const o of mates) m = Math.min(m, Math.hypot(c[0] - o[0], c[1] - o[1]));
+                const sc = (mates.length ? Math.min(m, 6) : 0) - Math.hypot(c[0] + 0.5 - w.cx, c[1] + 0.5 - w.cy) * 0.15 - Math.hypot(c[0] + 0.5 - g.x, c[1] + 0.5 - g.y) * 0.01;
+                if (sc > bs) { bs = sc; best = c; }
+              }
+              g.rushSpot = best;
+            }
+            return g.rushSpot;
+          }
+        }
         if (!exitPosts.length) return null;
         if (!g.rushSpot) g.rushSpot = exitPosts[(((g.seed || 1) * 5) + (g.rushIdx || 0) * 3) % exitPosts.length];
         return g.rushSpot;
@@ -3738,12 +4586,144 @@
         }
       }
 
+
+      // =========================================================================
+      // Alerted guards work as a team
+      // =========================================================================
+      // The moment one guard has the player in sight, every other guard that is already alerted gets the sighting over the
+      // radio. The closest one pushes straight at the player; the rest each take a different bearing around the player and
+      // cut off from the sides / behind, so they come in from several directions instead of trailing one path in a line.
+      // If nobody sees the player any more, alerted guards that have no fresh lead are sent around the freshest lead.
+      var teamNextT = 0;
+      const TEAM_FLANK_OFFSETS = [0, 2.0, -2.0, 1.0, -1.0, 3.14, 2.6, -2.6, 0.5, -0.5];
+      function updateAlertTeam() {
+        if (simTime < teamNextT) return;
+        teamNextT = simTime + 0.4;
+        const ready = g => !g.dead && !g.boss && !g.miniBoss && !g.minion && g.kind !== 'boss3' && !(g.spawnT > 0) &&
+          (g.stunTimer || 0) <= 0 && !g.windingUp && !(g.burstLeft > 0) && !(g.slashT > 0) && !(g.lureT > 0);
+        const alerted = g => g.state === 'chase' || g.alertT > 0;
+        const spotted = guards.some(g => !g.dead && g.sees && g.state === 'chase');
+        let P = null, direct = true;
+        if (spotted) {
+          let px = player.x + (player.vx || 0) * 0.5, py = player.y + (player.vy || 0) * 0.5;
+          if (!(isGuardWalkable(Math.floor(px), Math.floor(py)) && hasLineOfSight(player.x, player.y, px, py))) { px = player.x; py = player.y; }
+          P = { x: px, y: py };
+        } else {
+          let best = null;
+          for (const g of guards) if (!g.dead && alerted(g) && g.lastSeen && simTime - (g.lastSeenTime || -999) < 6 && (!best || g.lastSeenTime > best.lastSeenTime)) best = g;
+          if (!best) return;
+          P = { x: best.lastSeen.x, y: best.lastSeen.y };
+          direct = false;
+        }
+        let hunters = guards.filter(g => ready(g) && !g.sees && alerted(g) && (spotted || !g.lastSeen || (g.lastSeenTime || -999) < simTime - 2.5));
+        if (!hunters.length) return;
+        hunters.sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y));
+        const th0 = Math.atan2(hunters[0].y - P.y, hunters[0].x - P.x);
+        const used = [];
+        hunters.forEach((h, k) => {
+          let gx = P.x, gy = P.y, isDirect = direct && k === 0;
+          if (!isDirect) {
+            const off = TEAM_FLANK_OFFSETS[(direct ? k : k + 1) % TEAM_FLANK_OFFSETS.length];
+            let found = null;
+            for (const r of [4.5, 3.5, 2.5]) {
+              for (const j of [0, 0.35, -0.35]) {
+                const a = th0 + off + j;
+                const cx = Math.floor(P.x + Math.cos(a) * r), cy = Math.floor(P.y + Math.sin(a) * r);
+                if (!inBounds(cx, cy) || !isGuardWalkable(cx, cy)) continue;
+                if (!hasLineOfSight(cx + 0.5, cy + 0.5, P.x, P.y)) continue;
+                if (used.some(u => Math.hypot(u[0] - cx, u[1] - cy) < 1.8)) continue;
+                found = [cx, cy]; break;
+              }
+              if (found) break;
+            }
+            if (found) { gx = found[0] + 0.5; gy = found[1] + 0.5; used.push(found); } else isDirect = true;
+          }
+          const cell = [Math.floor(gx), Math.floor(gy)];
+          const same = h.teamGoal && Math.hypot(h.teamGoal[0] - cell[0], h.teamGoal[1] - cell[1]) < 1.5 && simTime - (h.teamT || -99) < 2.5;
+          if (same) return;
+          const path = findPathFast(h, cell[0], cell[1], true);
+          if (!path.length) return;
+          h.teamGoal = cell; h.teamT = simTime;
+          h.state = 'chase'; h.sweeping = false; h.arrived = false; h.lookTimer = 0;
+          h.target = cell; h.path = path;
+          h.lastSeen = { x: gx, y: gy };
+          h.alertT = Math.max(h.alertT || 0, ALERT_TIME);
+          if (isDirect) { h.lastSeenTime = simTime; h.focus = { x: P.x, y: P.y, vx: player.vx, vy: player.vy, t: simTime }; }
+          else h.focus = null; // flankers go to their own spot, no target-leading
+        });
+      }
+
+
+      // =========================================================================
+      // Gem hauling: at 75% collected, guards carry the gems that are close to the exit to the far side of it
+      // =========================================================================
+      var gemHeistDone = false;
+      const GEM_HEIST_FRACTION = 0.75;
+      const GEM_HEIST_RADIUS = 25; // tiles from the exit
+      function updateGemHeist() {
+        // release gems whose carrier died / dropped them
+        for (const q of pickups) {
+          if (q.carriedBy && (q.carriedBy.dead || !q.carriedBy.carry || q.carriedBy.carry.p !== q)) {
+            const c = q.carriedBy; q.carriedBy = null;
+            const cx = Math.floor(c.x), cy = Math.floor(c.y);
+            if (isGuardWalkable(cx, cy)) { q.x = cx; q.y = cy; }
+          }
+        }
+        if (gemHeistDone || totalDiamonds <= 0 || collectedDiamonds < totalDiamonds * GEM_HEIST_FRACTION || collectedDiamonds >= totalDiamonds) return;
+        gemHeistDone = true;
+        let ex = -1, ey = -1;
+        for (let i = 0; i < grid.length; i++) if (grid[i] === EXIT) { ex = i % COLS; ey = (i / COLS) | 0; break; }
+        if (ex < 0) return;
+        const free = guards.filter(g => !g.dead && !g.boss && !g.miniBoss && !g.minion && g.kind !== 'boss3' && !g.carry && !(g.spawnT > 0) && (g.stunTimer || 0) <= 0 && g.state !== 'chase' && !g.sees);
+        let sent = 0;
+        for (const q of pickups) {
+          if (q.collected || q.carriedBy) continue;
+          if (Math.hypot(q.x - ex, q.y - ey) > GEM_HEIST_RADIUS) continue;
+          let best = null, bd = 1e9;
+          for (const g of free) { const d = Math.hypot(g.x - q.x - 0.5, g.y - q.y - 0.5); if (d < bd) { bd = d; best = g; } }
+          if (!best) break;
+          free.splice(free.indexOf(best), 1);
+          // far side of the exit: mirror the gem through the exit tile
+          const dest = findNearestWalkable(Math.max(1, Math.min(COLS - 2, 2 * ex - Math.floor(q.x))), Math.max(1, Math.min(ROWS - 2, 2 * ey - Math.floor(q.y))));
+          if (!dest) continue;
+          best.carry = { p: q, stage: 'fetch', dest, repath: 0 };
+          sent++;
+        }
+        if (sent) setStatus('Guards are hauling the diamonds near the EXIT to the other side!');
+      }
+      // Runs at the top of updateGuard. Returns true while the guard is busy hauling (it skips its normal AI).
+      function carryTick(g, dt) {
+        const c = g.carry, q = c.p;
+        if (g.state === 'chase' || g.sees || (g.stunTimer || 0) > 0 || q.collected) { g.carry = null; return false; } // drop it and fight / flee
+        const tx = c.stage === 'fetch' ? Math.floor(q.x) : c.dest[0];
+        const ty = c.stage === 'fetch' ? Math.floor(q.y) : c.dest[1];
+        const d = Math.hypot(tx + 0.5 - g.x, ty + 0.5 - g.y);
+        if (d < 0.8) {
+          if (c.stage === 'fetch') { c.stage = 'carry'; q.carriedBy = g; c.path = null; return true; }
+          q.carriedBy = null; q.x = tx; q.y = ty; g.carry = null; g.state = 'search'; g.path = []; g.target = null; g.arrived = false;
+          return true;
+        }
+        g.state = 'search'; g.sweeping = false; g.lookTimer = 0;
+        c.repath -= dt;
+        if (!g.path.length || c.repath <= 0) {
+          c.repath = 0.5;
+          g.target = [tx, ty];
+          g.path = findPathFast(g, tx, ty, true);
+          if (!g.path.length) { g.carry = null; return false; }
+        }
+        steerGuardHumanLike(g, ALERT_SPEED * 0.9 * (g.speedMul || 1), dt, tx + 0.5, ty + 0.5, false);
+        if (c.stage === 'carry') { q.x = g.x - 0.5; q.y = g.y - 0.5; }
+        return true;
+      }
+
       function updateGuard(g, dt) {
         if (g.dead) return;
         if (g.facing > Math.PI || g.facing < -Math.PI) g.facing = Math.atan2(Math.sin(g.facing), Math.cos(g.facing));
         if (g.kind === 'boss3') { updateDirector(g, dt); return; }
         if (g.spawnT > 0) { g.spawnT -= dt; g.vx = 0; g.vy = 0; return; }
+        if (g.carry && carryTick(g, dt)) return;
         if (g.lureT > 0) g.lureT -= dt; // lured by a sound maker: Guard Spacer zone is ignored until it wears off
+        if (!g.windingUp) { g.snipeLocked = false; g.bounceAim = null; g.snipeAim = null; }
 
         // Handle consecutive burst shots for Elite guards and Boss 1 (Juggernaut)
         if (g.burstLeft > 0) {
@@ -3801,9 +4781,23 @@
         const seesDecoy = !sees && canSeeDecoy(g);
         const noticing = !sees && !seesDecoy && (g.noticeTimer || 0) > 0 && canSeePlayer(g);
         const bushAim = (!sees && !seesDecoy && g.bushTarget && hasShotLineOfSight(g.x, g.y, g.bushTarget.x, g.bushTarget.y)) ? g.bushTarget : null;
-        const inGunRange = (g.kind !== 'shotgun' && g.kind !== 'boss1') || Math.hypot(player.x - g.x, player.y - g.y) < SHOTGUN_RANGE;
+        const inGunRange = g.kind === 'grenade' ? Math.hypot(player.x - g.x, player.y - g.y) <= GRENADE_MAX : ((g.kind !== 'shotgun' && g.kind !== 'boss1') || Math.hypot(player.x - g.x, player.y - g.y) < SHOTGUN_RANGE);
         const keepFiringRicochet = g.kind === 'ricochet' || g.kind === 'boss2' || g.kind === 'boss3';
-        const canShoot = !g.melee && ((sees && inGunRange && hasShotLineOfSight(g.x, g.y, player.x, player.y)) || !!bushAim || (keepFiringRicochet && g.windingUp));
+        // Ricochet guard lost sight of you recently: it predicts where you went and plans a wall-bounce shot onto that spot
+        if (g.kind === 'ricochet' && g.state === 'chase' && !sees && !g.windingUp && g.shotCooldown <= 0 && !(g.aimLock > 0) &&
+            g.focus && simTime - g.focus.t < 3.2 && simTime >= (g.bounceNext || 0)) {
+          g.bounceNext = simTime + 0.35;
+          const sol = findRicochetSolution(g);
+          if (sol) {
+            g.bounceAim = sol;
+            g.windingUp = true;
+            g.windupTimer = WINDUP_TIME * 0.9 * (g.aimMul || 1);
+            g.aimStallTimer = 0;
+            g.vx = 0; g.vy = 0;
+            if (!bench.active) sfx.aim();
+          }
+        }
+        const canShoot = !g.melee && ((sees && inGunRange && hasShotLineOfSight(g.x, g.y, player.x, player.y)) || !!bushAim || (keepFiringRicochet && g.windingUp) || (g.snipeLocked && g.windingUp));
         g.shotCooldown = Math.max(0, (g.shotCooldown || 0) - dt);
         g.aimLock = Math.max(0, (g.aimLock || 0) - dt);
 
@@ -3839,7 +4833,8 @@
         const toPlayer = Math.atan2(player.y - g.y, player.x - g.x);
         let diff = ((toPlayer - g.facing + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
         const turnMul = (g.kind === 'ricochet' || g.kind === 'boss2') ? 0.45 : 1;
-        const maxTurn = ((g.recover > 0 || (g.windingUp && g.kind === 'shotgun')) ? 0 : (g.windingUp ? MAX_GUARD_TURN_RATE * (g.boss ? 0.8 : 0.55) : MAX_GUARD_TURN_RATE * 1.35)) * turnMul * dt;
+        const maxTurn = ((g.recover > 0 || (g.windingUp && (g.kind === 'shotgun' || g.kind === 'sniper' || g.snipeLocked || g.bounceAim))) ? 0 : (g.windingUp ? MAX_GUARD_TURN_RATE * (g.boss ? 0.8 : 0.55) : MAX_GUARD_TURN_RATE * 1.35)) * turnMul * dt;
+        if (g.kind === 'sniper' && maxTurn > 0) diff *= 1 - Math.exp(-9 * dt); // ease toward the target for a smooth sweep
         if (Math.abs(diff) > maxTurn) diff = Math.sign(diff) * maxTurn;
         g.facing += diff;
           g.lastSeen = { x: player.x, y: player.y };
@@ -3900,13 +4895,13 @@
               g.windupTimer = WINDUP_TIME * 0.85 * (g.aimMul || 1);
               if (!bench.active) sfx.aim();
             }
-          } else if (!keepFiringRicochet || !g.windingUp) {
+          } else if (!(keepFiringRicochet || g.snipeLocked) || !g.windingUp) {
             g.windingUp = false;
           }
           markCheckedCells(g);
         }
 
-        const speed = (g.state === 'chase' ? CHASE_SPEED * 1.06 : (g.alertT > 0 ? ALERT_SPEED : SEARCH_SPEED)) * (g.speedMul || 1);
+        const speed = ((g.state === 'chase' || g.alertT > 0) ? ALERT_RUN_SPEED : SEARCH_SPEED) * (g.speedMul || 1);
 
         if ((g.boss || g.miniBoss) && g.recover > 0) {
           g.recover = Math.max(0, g.recover - dt);
@@ -3919,6 +4914,10 @@
           if (canShoot && g.windingUp) {
             g.vx = 0;
             g.vy = 0;
+            if (g.kind === 'sniper') sniperTick(g, dt);
+            const snipeFace = g.snipeLocked && g.snipeAngle != null ? g.snipeAngle : g.snipeAim;
+            if (g.kind === 'sniper' && snipeFace != null) g.facing += angDelta(g.facing, snipeFace) * (1 - Math.exp(-14 * dt)); // body follows the beam
+            else if (g.bounceAim) g.facing = rotateToward(g.facing, g.bounceAim.angle, 6 * dt);
             g.windupTimer -= dt;
             if (g.windupTimer <= 0 && g.shotCooldown <= 0) {
               fireGuardBullet(g);
@@ -3951,6 +4950,9 @@
               : g.kind === 'boss1' ? [2.5, 6.5, 4.2]
               : g.kind === 'boss2' ? [5, 13, 9]
               : g.kind === 'boss3' ? [3.5, 10, 6.5]
+              : g.kind === 'sniper' ? [8, 16, 12]
+              : g.kind === 'grenade' ? [3.5, 11, 7]
+              : g.kind === 'homing' ? [4, 11, 7.5]
               : g.kind === 'ricochet' ? [6, 14, 10.5]
               : [GUARD_MIN_RANGE, GUARD_MAX_RANGE, GUARD_PREFERRED_RANGE];
             const minR = rng[0], maxR = rng[1], prefR = rng[2];
@@ -3967,7 +4969,7 @@
               // They no longer back away / orbit, which made them drift out of sight and lose the player.
               // Player too close: back away (keeping the player in sight) to regain shooting distance.
               // Hysteresis avoids jitter; if cornered (no clear spot behind), the guard just holds its ground.
-              const retreatR = g.kind === 'shotgun' ? 1.7 : (g.kind === 'ricochet' ? 3.4 : 2.7);
+              const retreatR = g.kind === 'shotgun' ? 1.7 : (g.kind === 'ricochet' || g.kind === 'grenade' || g.kind === 'homing' ? 3.4 : (g.kind === 'sniper' ? 5 : 2.7));
               if (distToPlayer < retreatR) g.backingOff = true;
               else if (distToPlayer > retreatR + 0.9) g.backingOff = false;
               let backed = false;
@@ -4016,9 +5018,9 @@
             if (g.sweeping) {
               if (!g.path.length || !g.target) chooseSearchTarget(g);
               if (g.path.length && g.target) {
-                steerGuardHumanLike(g, ALERT_SPEED * 1.15 * (g.speedMul || 1), dt, g.target[0] + 0.5, g.target[1] + 0.5, true);
+                steerGuardHumanLike(g, ALERT_RUN_SPEED * (g.speedMul || 1), dt, g.target[0] + 0.5, g.target[1] + 0.5, true);
                 if (!g.path.length) g.target = null;
-              } else g.target = null;
+              } else { g.target = null; g.facing += 1.4 * dt; } // nothing left to check: look around
               return;
             }
             const goalCell = [Math.floor(goal.x), Math.floor(goal.y)];
@@ -4044,15 +5046,26 @@
               if (!g.path.length || g.repath <= 0) {
                 g.repath = 0.5;
                 g.path = findPathFast(g, post[0], post[1], true);
-                if (!g.path.length) { g.rushFailT = simTime + 3; g.rushSpot = null; g.rushIdx = (g.rushIdx || 0) + 1; return; } // unreachable: pick another post / resume normal AI
+                if (!g.path.length) { g.rushFailT = simTime + 3; g.rushSpot = null; g.rushIdx = (g.rushIdx || 0) + 1; g.rushBadWay = g.rushWay; g.rushWay = null; return; } // unreachable: pick another post / resume normal AI
               }
               steerGuardHumanLike(g, ALERT_SPEED * 1.2 * (g.speedMul || 1), dt, post[0] + 0.5, post[1] + 0.5, false);
               return;
             }
             // at the post: scan, then move to another post every few seconds so guards keep patrolling the exit area
             g.rushStay = (g.rushStay || 0) + dt;
-            if (g.rushStay > EXIT_STAY_TIME + ((g.seed || 1) % 4) * 1.5) { g.rushDone = true; g.rushHold = 0; g.rushSpot = null; g.path = []; g.arrived = false; g.lookTimer = 0; return; }
+            if (g.rushStay > EXIT_STAY_TIME + ((g.seed || 1) % 4) * 1.5) { g.rushDone = true; g.huntWay = g.rushWay; g.rushWay = null; g.rushHold = 0; g.rushSpot = null; g.path = []; g.arrived = false; g.lookTimer = 0; return; }
             g.rushHold = (g.rushHold || 0) + dt;
+            const holdWay = g.rushWay != null ? exitWays[g.rushWay] : null;
+            if (holdWay) { // block this way: stand firm, face outward, slowly sweep across it
+              if (g.rushHold > 3) { g.rushHold = 0; if (exitWayNeedsMe(g)) { g.rushWay = null; g.rushSpot = null; g.path = []; return; } }
+              g.vx *= Math.exp(-10 * dt); g.vy *= Math.exp(-10 * dt);
+              g.path = []; g.target = null; g.state = 'search';
+              let pd = angDelta(g.facing, holdWay.angle + Math.sin(simTime * 0.8 + (g.seed || 0)) * 0.55);
+              const pStep = MAX_GUARD_TURN_RATE * 0.6 * dt;
+              if (Math.abs(pd) > pStep) pd = Math.sign(pd) * pStep;
+              g.facing += pd;
+              return;
+            }
             if (g.rushHold > 5) { g.rushHold = 0; g.rushIdx = (g.rushIdx || 0) + 1; g.rushSpot = null; g.path = []; }
             else if (g.lookTimer <= 0) startLook(g);
           }
@@ -4100,9 +5113,19 @@
             g.vy *= Math.exp(-10 * dt);
             g.path = []; g.target = null; g.state = 'search';
             g.postT -= dt;
-            if (g.postAngle === null || g.postT <= 0) { g.postAngle = guardPostAngle(g); g.postT = 4 + (g.seed % 3); }
-            let pd = ((g.postAngle - g.facing + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-            const pStep = MAX_GUARD_TURN_RATE * 0.5 * dt;
+            if (g.postAngle === null || g.postT <= 0) {
+              g.postAngle = guardPostAngle(g);
+              g.postT = 2.4 + ((g.seed % 3) * 0.5) + Math.random() * 1.6; // varied dwell so the scan isn't predictable
+              g.postSweepDir = Math.random() < 0.5 ? -1 : 1;
+              g.postSweepT = 0;
+            }
+            // while holding a direction, slowly sweep the view cone across it (covers ~2x the width of a fixed stare)
+            g.postSweepT = (g.postSweepT || 0) + dt;
+            const sweepAmp = guardFov(g) * 0.55;
+            const sweepOff = Math.sin(g.postSweepT * 0.9) * sweepAmp * (g.postSweepDir || 1);
+            const goalA = g.postAngle + sweepOff;
+            let pd = ((goalA - g.facing + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+            const pStep = MAX_GUARD_TURN_RATE * 0.8 * dt;
             if (Math.abs(pd) > pStep) pd = Math.sign(pd) * pStep;
             g.facing += pd;
             return;
@@ -4188,7 +5211,7 @@
         }
 
         previewDirty = true;
-        generateSmartMap({ silent: true });
+        generateSmartMap({ silent: true, cols: COLS, rows: ROWS });
         const targetLabel = Number.isFinite(bench.targetRuns) ? String(bench.targetRuns) : '∞';
         setStatus(`Auto-test ${bench.runs}/${targetLabel} (${bench.wins}W ${bench.losses}L ${bench.timeouts}T) — running next map...`);
       }
@@ -4356,6 +5379,14 @@
             }
           }
         }
+        for (const sm of soundMakers) { // guards come to investigate the noise, so keep away from it
+          const R = 5.5, cx = Math.floor(sm.x), cy = Math.floor(sm.y);
+          for (let y = cy - 6; y <= cy + 6; y++) for (let x = cx - 6; x <= cx + 6; x++) {
+            if (!isBotWalkable(x, y)) continue;
+            const dist = Math.hypot(x + 0.5 - sm.x, y + 0.5 - sm.y);
+            if (dist < R) d[idx(x, y)] += (R - dist) * 7;
+          }
+        }
         return d;
       }
 
@@ -4430,6 +5461,33 @@
           const cb = baseRes.cost[idx(b.x, b.y)] + danger[idx(b.x, b.y)] * 1.4 + (b.big && normalLeft ? 400 : 0);
           return ca - cb;
         });
+      }
+
+      // Dead-end test for a hiding spot: how many reachable cells nearby lie at least as far from the guards as the spot
+      // itself and are still on the bot's side of them. Few of those = a pocket that gets cornered.
+      function apCornerPenalty(x, y, i, res, pdist, gdist) {
+        const gi = gdist[i] < 0 ? 99 : gdist[i];
+        let cont = 0;
+        for (let dy = -4; dy <= 4; dy++) {
+          for (let dx = -4; dx <= 4; dx++) {
+            const nx = x + dx, ny = y + dy;
+            if (!inBounds(nx, ny)) continue;
+            const c = idx(nx, ny);
+            if (pdist[c] < 0 || !isFinite(res.cost[c])) continue;
+            const gc = gdist[c] < 0 ? 99 : gdist[c];
+            if (gc >= gi && gc > pdist[c]) cont++;
+          }
+        }
+        return Math.max(0, 14 - cont) * 0.9;
+      }
+      // Cells near guards that are still calm: fleeing there drags them into the chase.
+      function apCalmGuardPenalty(x, y, calmGuards) {
+        let pen = 0;
+        for (const g of calmGuards) {
+          const d = Math.hypot(x + 0.5 - g.x, y + 0.5 - g.y);
+          if (d < 8) pen += (8 - d) * 1.0;
+        }
+        return pen;
       }
 
       function planAuto() {
@@ -4613,6 +5671,7 @@
           } else {
             let bestScore = Infinity;
             let fallback = -1, fbScore = Infinity;
+            const calmGuards = guards.filter(g => !g.dead && (g.stunTimer || 0) <= 0 && g.state !== 'chase' && !(g.alertT > 0));
             for (let i = 0; i < COLS * ROWS; i++) {
               if (!isFinite(res.cost[i]) || i === idx(sx, sy)) continue;
               const x = i % COLS, y = (i - x) / COLS;
@@ -4629,8 +5688,12 @@
               const coverBonus = (hideScore[i] - 1) * (isBush ? 14.0 : 2.6) + (isBush ? 26.0 : 0) + searchHideBoost;
               const trapPenalty = (!isBush && open <= 2) ? 18 : 0;
               const blPenalty = ap.blacklist.has(i) ? 80 : 0;
-              const score = res.cost[i] * 1.12 - 1.0 * Math.min(md, 13) - 0.65 * lead - 0.7 * open - coverBonus + trapPenalty + blPenalty;
-              if (validHide(i) && score < bestScore) { bestScore = score; target = i; }
+              let score = res.cost[i] * 1.12 - 1.0 * Math.min(md, 13) - 0.65 * lead - 0.7 * open - coverBonus + trapPenalty + blPenalty;
+              if (validHide(i)) {
+                if (!isBush) score += apCornerPenalty(x, y, i, res, pdist, gdist); // do not run into a dead end the guards can seal off
+                score += apCalmGuardPenalty(x, y, calmGuards); // do not lead the chase into guards that have not noticed anything yet
+                if (score < bestScore) { bestScore = score; target = i; }
+              }
               const fb = res.cost[i] + danger[i] * 1.3 - Math.min(md, 13) + trapPenalty + blPenalty - (isBush ? 34 : 0) - searchHideBoost * 0.5;
               if (fb < fbScore) { fbScore = fb; fallback = i; }
             }
@@ -4639,6 +5702,23 @@
           }
           ap.action = grid[target] === BUSH ? 'hiding in bush' : 'hiding';
           ap.wait = 0;
+          // A pickup right beside the escape route is worth a small detour, if the guards cannot get there first.
+          if (target >= 0 && isFinite(res.cost[target])) {
+            const route = apPathTo(res, sx, sy, target);
+            const tx = target % COLS, ty = Math.floor(target / COLS);
+            let bestQ = null, bestC = Infinity;
+            for (const q of pickups) {
+              if (q.collected) continue;
+              const qi = idx(q.x, q.y);
+              if (!isFinite(res.cost[qi]) || danger[qi] >= 6.5 || ap.blacklist.has(qi)) continue;
+              if (!(gdist[qi] < 0 || gdist[qi] > pdist[qi] * 1.05 + 1.5)) continue;
+              let near = 99;
+              for (let k = 0; k < Math.min(14, route.length); k++) near = Math.min(near, Math.hypot(route[k][0] - q.x, route[k][1] - q.y));
+              if (near > 2.5 || res.cost[qi] + Math.hypot(q.x - tx, q.y - ty) > res.cost[target] + 5) continue;
+              if (res.cost[qi] < bestC) { bestC = res.cost[qi]; bestQ = q; }
+            }
+            if (bestQ) { target = idx(bestQ.x, bestQ.y); ap.goal = bestQ; }
+          }
         } else if (target < 0 && hunted) {
           ap.hide = -1; ap.action = 'lying low'; ap.path = []; return;
         } else if (target < 0) {
@@ -4870,12 +5950,171 @@
         ap.risk = Math.max(0, Math.min(1, (ap.stallT - AP_RISK_START) / AP_RISK_RAMP));
       }
 
+      // Nearest tile (or bush) that no active guard can see; returns a move direction toward it, or null.
+      function apCutSight() {
+        if (!ap.cut || Math.abs(simTime - ap.cut.t) > 0.2) {
+          const watchers = guards.filter(g => !g.dead && (g.stunTimer || 0) <= 0);
+          const hidden = (x, y) => grid[idx(x, y)] === BUSH || watchers.every(g => Math.hypot(g.x - x - 0.5, g.y - y - 0.5) > (g.sight || SIGHT_RANGE) + 1.5 || !hasLineOfSight(g.x, g.y, x + 0.5, y + 0.5));
+          const sx = Math.floor(player.x), sy = Math.floor(player.y), prev = new Map([[idx(sx, sy), -1]]), q = [[sx, sy, 0]];
+          let found = -1;
+          for (let h = 0; h < q.length && found < 0; h++) {
+            const [x, y, d] = q[h];
+            if (d > 0 && hidden(x, y)) { found = idx(x, y); break; }
+            if (d >= 12) continue;
+            for (const [dx, dy] of DIRS4) {
+              const nx = x + dx, ny = y + dy;
+              if (!inBounds(nx, ny) || prev.has(idx(nx, ny)) || !isBotWalkable(nx, ny)) continue;
+              prev.set(idx(nx, ny), idx(x, y)); q.push([nx, ny, d + 1]);
+            }
+          }
+          const path = [];
+          for (let c = found; c >= 0 && c !== idx(sx, sy); c = prev.get(c)) path.unshift([c % COLS, Math.floor(c / COLS)]);
+          ap.cut = { t: simTime, path };
+        }
+        const path = ap.cut.path;
+        while (path.length && Math.hypot(path[0][0] + 0.5 - player.x, path[0][1] + 0.5 - player.y) < 0.25) path.shift();
+        if (!path.length) return null;
+        const vx = path[0][0] + 0.5 - player.x, vy = path[0][1] + 0.5 - player.y, l = Math.hypot(vx, vy) || 1;
+        return { dx: vx / l, dy: vy / l };
+      }
+
+      // Cornered: sidestep across a guard's aim in the last moment of its wind-up (the shot is already locked on the old spot).
+      function apDuckShot() {
+        for (const g of guards) {
+          if (g.dead || (g.stunTimer || 0) > 0 || !g.windingUp || !(g.windupTimer > 0 && g.windupTimer < 0.22)) continue;
+          const dx = player.x - g.x, dy = player.y - g.y, d = Math.hypot(dx, dy) || 1;
+          if (d > (g.sight || SIGHT_RANGE) + 2 || !hasLineOfSight(g.x, g.y, player.x, player.y)) continue;
+          const px = -dy / d, py = dx / d, sd = ap.duckSide || 1;
+          for (const sgn of [sd, -sd]) {
+            if (canPlayerOccupy(player.x + px * sgn * 0.9, player.y + py * sgn * 0.9, 0.26)) { ap.duckSide = -sgn; return { dx: px * sgn, dy: py * sgn }; }
+          }
+        }
+        return null;
+      }
+      // Cornered: circle to the back of the nearest hunting guard so the stab lands (the strike code fires once in reach).
+      function apFlankStun() {
+        let best = null, bd = 7.5;
+        for (const g of guards) {
+          if (g.dead || g.boss || (g.stunTimer || 0) > 0) continue;
+          const d = Math.hypot(g.x - player.x, g.y - player.y);
+          if (d < bd && hasClearCorridor(player.x, player.y, g.x, g.y, 0.26)) { bd = d; best = g; }
+        }
+        if (!best) return null;
+        const g = best;
+        let tx = g.x - Math.cos(g.facing) * 1.0, ty = g.y - Math.sin(g.facing) * 1.0;
+        if (!canPlayerOccupy(tx, ty, 0.26) || !hasClearCorridor(player.x, player.y, tx, ty, 0.26)) { tx = g.x; ty = g.y; }
+        const vx = tx - player.x, vy = ty - player.y, l = Math.hypot(vx, vy) || 1;
+        return { dx: vx / l, dy: vy / l };
+      }
+
+      // Sniper: once the laser locks, step out of the beam before the shot lands.
+      function dodgeSniper() {
+        let best = null, bestScore = -1e9, found = false;
+        for (const g of guards) {
+          if (g.dead || g.kind !== 'sniper' || !g.snipeLocked || g.snipeAngle == null || (g.stunTimer || 0) > 0) continue;
+          const c = Math.cos(g.snipeAngle), s = Math.sin(g.snipeAngle);
+          const px = player.x - g.x, py = player.y - g.y;
+          if (px * c + py * s < 0 || Math.abs(-px * s + py * c) > 1.1 || !hasShotLineOfSight(g.x, g.y, player.x, player.y)) continue;
+          found = true;
+          const T = Math.max(0.12, Math.min(0.5, g.windupTimer || 0.12));
+          for (let k = 0; k < 24; k++) {
+            const a = (k / 24) * Math.PI * 2, ux = Math.cos(a), uy = Math.sin(a);
+            let x = player.x, y = player.y;
+            const steps = Math.max(1, Math.ceil(T * PLAYER_SPEED / 0.12));
+            for (let i = 0; i < steps; i++) {
+              const nx = x + ux * 0.12, ny = y + uy * 0.12;
+              if (!canPlayerOccupy(nx, ny, 0.26) || blockedByBig(nx, ny)) break;
+              x = nx; y = ny;
+            }
+            const ex = x - g.x, ey = y - g.y;
+            const perp = Math.abs(-ex * s + ey * c);
+            const safe = perp > SNIPER_HIT_R + 0.45 || ex * c + ey * s < 0 || !hasShotLineOfSight(g.x, g.y, x, y);
+            let score = (safe ? 100 : 0) + Math.min(perp, 2) * 20;
+            for (const o of guards) {
+              if (o === g || o.dead || (o.stunTimer || 0) > 0) continue;
+              if (Math.hypot(o.x - x, o.y - y) < 1.2) score -= 40;
+            }
+            if (score > bestScore) { bestScore = score; best = { dx: ux, dy: uy }; }
+          }
+        }
+        return found ? best : null;
+      }
+
+      // Grenade: leave the blast circle (or put a wall between the bot and the centre) before the fuse runs out.
+      function dodgeGrenade() {
+        const live = grenades.filter(gr => gr.flight + GRENADE_FUSE - gr.t > 0);
+        if (!live.length) return null;
+        const inBlast = (x, y) => live.some(gr => {
+          const d = Math.hypot(x - gr.x1, y - gr.y1);
+          return d < GRENADE_RADIUS + 0.35 && (d < 0.9 || hasShotLineOfSight(gr.x1, gr.y1, x, y));
+        });
+        const near = live.some(gr => Math.hypot(player.x - gr.x1, player.y - gr.y1) < GRENADE_RADIUS + 0.5);
+        if (!near || !inBlast(player.x, player.y)) return null;
+        let best = null, bestScore = -1e9;
+        for (let k = 0; k < 24; k++) {
+          const a = (k / 24) * Math.PI * 2, ux = Math.cos(a), uy = Math.sin(a);
+          let x = player.x, y = player.y, moved = 0;
+          for (let i = 0; i < 12; i++) {
+            const nx = x + ux * 0.15, ny = y + uy * 0.15;
+            if (!canPlayerOccupy(nx, ny, 0.26) || blockedByBig(nx, ny)) break;
+            x = nx; y = ny; moved++;
+          }
+          let score = (inBlast(x, y) ? 0 : 100) + moved * 0.5;
+          for (const gr of live) score += Math.min(Math.hypot(x - gr.x1, y - gr.y1), GRENADE_RADIUS + 2) * 6;
+          for (const o of guards) {
+            if (o.dead || (o.stunTimer || 0) > 0) continue;
+            const od = Math.hypot(o.x - x, o.y - y);
+            if (od < 1.2) score -= 40;
+            else if (od < (o.sight || SIGHT_RANGE) && inVisionCone(o, x, y) && hasLineOfSight(o.x, o.y, x, y)) score -= 15;
+          }
+          if (score > bestScore) { bestScore = score; best = { dx: ux, dy: uy }; }
+        }
+        return best;
+      }
+
+      // Homing missile: it only steers while it can see the bot, so break line of sight and sidestep its path.
+      function dodgeHoming() {
+        const vis = bullets.filter(b => b.homing && Math.hypot(b.x - player.x, b.y - player.y) < HOMING_SENSE + 1 && hasShotLineOfSight(b.x, b.y, player.x, player.y));
+        if (!vis.length) return null;
+        let best = null, bestScore = -1e9;
+        for (let k = 0; k < 24; k++) {
+          const a = (k / 24) * Math.PI * 2, ux = Math.cos(a), uy = Math.sin(a);
+          let x = player.x, y = player.y, moved = 0;
+          for (let i = 0; i < 6; i++) {
+            const nx = x + ux * 0.2, ny = y + uy * 0.2;
+            if (!canPlayerOccupy(nx, ny, 0.26) || blockedByBig(nx, ny)) break;
+            x = nx; y = ny; moved++;
+          }
+          let score = moved * 0.5;
+          for (const b of vis) {
+            const sp = Math.hypot(b.vx, b.vy) || 1, bx = b.vx / sp, by = b.vy / sp;
+            const perp = Math.abs((x - b.x) * -by + (y - b.y) * bx);
+            const d = Math.hypot(x - b.x, y - b.y);
+            if (!hasShotLineOfSight(b.x, b.y, x, y)) score += 70;
+            score += Math.min(perp, 3) * 12 + Math.min(d, 8) * 3;
+            if (d < 1.2) score -= 60;
+          }
+          for (const o of guards) {
+            if (o.dead || (o.stunTimer || 0) > 0) continue;
+            if (Math.hypot(o.x - x, o.y - y) < 1.2) score -= 40;
+          }
+          if (score > bestScore) { bestScore = score; best = { dx: ux, dy: uy }; }
+        }
+        return best;
+      }
+
       function autoPilotStep(dt) {
         updateApRisk(dt);
         const bossDodge = dodgeDirector();
         if (bossDodge) { ap.action = 'dodging boss attack'; ap.timer = 0; return bossDodge; }
         const meleeDodge = dodgeMelee();
         if (meleeDodge) { ap.action = 'dodging slash'; ap.timer = 0; ap.path = []; return meleeDodge; }
+        const snipeDodge = dodgeSniper();
+        if (snipeDodge) { ap.action = 'dodging sniper beam'; ap.timer = 0; ap.path = []; return snipeDodge; }
+        const grenDodge = dodgeGrenade();
+        if (grenDodge) { ap.action = 'escaping grenade'; ap.timer = 0; ap.path = []; return grenDodge; }
+        const homeDodge = dodgeHoming();
+        if (homeDodge) { ap.action = 'dodging homing missile'; ap.timer = 0; return homeDodge; }
         const dodge = dodgeBullets();
         if (dodge) { ap.action = 'dodging'; ap.timer = 0; return dodge; }
 
@@ -4883,7 +6122,12 @@
           const seenNow = guards.some(g => !g.dead && g.sees);
           const nearGuardDist = guards.reduce((m, g) => g.dead ? m : Math.min(m, Math.hypot(g.x - player.x, g.y - player.y)), 99);
           // The bot can't throw the sound maker: it has to walk to the lure spot and set it down there.
-          const canLure = !seenNow && soundMakers.length === 0 && soundMakerCooldown <= 0 && !isPlayerInBush();
+          const lureExposed = alertTimer > 0 || guards.some(g => !g.dead && (g.stunTimer || 0) <= 0 && (g.state === 'chase' || g.windingUp || g.sees ||
+            (Math.hypot(g.x - player.x, g.y - player.y) < (g.sight || SIGHT_RANGE) + 2 && inVisionCone(g, player.x, player.y) && hasLineOfSight(g.x, g.y, player.x, player.y))));
+          // shots or grenades in the air: dodge / flee first, no gadget stops
+          const shotsNear = grenades.length > 0 || bullets.some(b => Math.hypot(b.x - player.x, b.y - player.y) < 14) ||
+            guards.some(g => !g.dead && (g.stunTimer || 0) <= 0 && (g.windingUp || g.snipeLocked));
+          const canLure = !seenNow && !lureExposed && !shotsNear && soundMakers.length === 0 && soundMakerCooldown <= 0 && !isPlayerInBush();
           if (ap.lure && (!canLure || simTime - ap.lure.t0 > 7 || !hasClearCorridor(player.x, player.y, ap.lure.x, ap.lure.y, 0.26))) ap.lure = null;
           if (!ap.lure && canLure) {
             const lp = findLurePoint();
@@ -4892,21 +6136,50 @@
           if (ap.lure) {
             const lx = ap.lure.x - player.x, ly = ap.lure.y - player.y, ld = Math.hypot(lx, ly);
             if (ld < 0.4) {
-              deploySoundMaker(); // placed right where the bot stands
+              deploySoundMaker(); // placed right where the bot stands; then it carries on and moves away (the spot counts as dangerous)
               ap.lure = null;
               ap.action = 'placing sound maker';
+              ap.path = []; ap.timer = 0;
+            } else {
+              ap.action = 'walking to place sound maker';
               ap.path = [];
-              return { dx: 0, dy: 0 };
+              return { dx: lx / ld, dy: ly / ld };
             }
-            ap.action = 'walking to place sound maker';
-            ap.path = [];
-            return { dx: lx / ld, dy: ly / ld };
           }
-          if (false) {
-          } else if (seenNow && !decoy && decoyCooldown <= 0 && nearGuardDist < 9.5) {
+          // Gadgets only go down once the bot has broken line of sight: if guards can still see it, run to cover first.
+          const hunted = alertTimer > 0 || guards.some(g => !g.dead && g.state === 'chase');
+          const wantDecoy = hunted && !shotsNear && !decoy && decoyCooldown <= 0 && nearGuardDist < 9.5;
+          const calmHear = guards.some(g => !g.dead && (g.stunTimer || 0) <= 0 && !g.sees && g.state !== 'chase' && !(g.alertT > 0) &&
+            Math.hypot(g.x - player.x, g.y - player.y) < SOUND_MAKER_RADIUS + 2); // the noise would pull calm guards onto the bot
+          const wantSound = hunted && !shotsNear && !calmHear && soundMakers.length === 0 && soundMakerCooldown <= 0 && nearGuardDist < 11.0 && !isPlayerInBush();
+          // In a bush: set a decoy down right there, and stay put instead of walking out while a guard is looking this way (even if it has not spotted the bot).
+          const inBushNow = isPlayerInBush();
+          if (inBushNow && !decoy && decoyCooldown <= 0 && nearGuardDist < 11 && (hunted || seenNow || nearGuardDist < 9.5)) {
+            deployDecoy();
+            ap.action = 'decoy from bush';
+          }
+          // a guard that is merely looking at the bush (it has not spotted the bot) counts too
+          const bushWatched = inBushNow && guards.some(g => !g.dead && (g.stunTimer || 0) <= 0 &&
+            Math.hypot(g.x - player.x, g.y - player.y) < (g.sight || SIGHT_RANGE) + 1.5 &&
+            inVisionCone(g, player.x, player.y) && hasLineOfSight(g.x, g.y, player.x, player.y));
+          if (inBushNow && (seenNow || bushWatched) && nearGuardDist > 2.2 && (ap.risk || 0) < 0.5) {
+            ap.path = []; ap.hide = idx(Math.floor(player.x), Math.floor(player.y));
+            if (ap.action !== 'decoy from bush') ap.action = 'hiding in bush';
+            return { dx: 0, dy: 0 };
+          }
+          const cutDir = seenNow && hunted ? apCutSight() : null;
+          if ((wantDecoy || wantSound) && seenNow && cutDir) {
+            ap.action = 'cutting sight before gadget'; ap.path = []; return cutDir;
+          } else if (seenNow && hunted && !cutDir) {
+            // Nowhere to hide: duck right before a shot lands, otherwise go behind the nearest guard and stun it.
+            const duck = apDuckShot();
+            if (duck) { ap.action = 'dodging the shot'; ap.path = []; return duck; }
+            const flank = apFlankStun();
+            if (flank) { ap.action = 'flanking to stun'; ap.path = []; return flank; }
+          } else if (wantDecoy && !seenNow) {
             deployDecoy();
             ap.action = 'deploying decoy';
-          } else if (!seenNow && (alertTimer > 0 || guards.some(g => !g.dead && g.state === 'chase')) && soundMakers.length === 0 && soundMakerCooldown <= 0 && nearGuardDist < 11.0 && !isPlayerInBush()) {
+          } else if (wantSound && !seenNow) {
             deploySoundMaker();
             ap.action = 'deploying sound maker';
           }
@@ -5002,78 +6275,17 @@
         return { dx: vx / vLen, dy: vy / vLen };
       }
 
-      // Smooth wall hugging: the player glides along walls at full speed (no momentum lost when pushing diagonally
-      // into a wall), stops flush against a wall instead of a few pixels short, and is nudged around tile corners
-      // instead of snagging on them.
+      // Plain collision movement: each axis is tested on its own, so the player stops when it hits a wall.
+      // No gliding along walls, no flush-to-wall snapping and no corner assist.
       function movePlayerSmooth(ix, iy, dt) {
         const R = 0.26;
         const free = (x, y) => canPlayerOccupy(x, y, R) && !blockedByBig(x, y);
-        const spd = Math.hypot(ix, iy) * PLAYER_SPEED;
-        let dx = ix * PLAYER_SPEED * dt, dy = iy * PLAYER_SPEED * dt;
+        const dx = ix * PLAYER_SPEED * dt, dy = iy * PLAYER_SPEED * dt;
         player.vx = ix * PLAYER_SPEED;
         player.vy = iy * PLAYER_SPEED;
         if (!dx && !dy) return;
-
-        // furthest fraction (0..1) of a move along one axis that is still free, so we end flush with the wall
-        const reach = (axis, d) => {
-          if (!d) return 0;
-          if (free(axis === 0 ? player.x + d : player.x, axis === 1 ? player.y + d : player.y)) return d;
-          let lo = 0, hi = 1;
-          for (let k = 0; k < 7; k++) {
-            const mid = (lo + hi) / 2;
-            if (free(axis === 0 ? player.x + d * mid : player.x, axis === 1 ? player.y + d * mid : player.y)) lo = mid; else hi = mid;
-          }
-          return d * lo;
-        };
-
-        if (free(player.x + dx, player.y + dy)) { player.x += dx; player.y += dy; return; }
-
-        const total = Math.hypot(dx, dy);
-        const mx = reach(0, dx);
-        player.x += mx;
-        const my = reach(1, dy);
-        player.y += my;
-        const blockedX = Math.abs(mx) < Math.abs(dx) - 1e-6, blockedY = Math.abs(my) < Math.abs(dy) - 1e-6;
-
-        // Pushing diagonally into a wall: spend the blocked part of the move sliding along the wall instead
-        if (blockedX && !blockedY && dy) {
-          const extra = Math.sign(dy) * (total - Math.abs(my));
-          const e = reach(1, extra); player.y += e;
-          player.vy = Math.sign(dy) * spd; player.vx = 0;
-        } else if (blockedY && !blockedX && dx) {
-          const extra = Math.sign(dx) * (total - Math.abs(mx));
-          const e = reach(0, extra); player.x += e;
-          player.vx = Math.sign(dx) * spd; player.vy = 0;
-        } else {
-          if (blockedX) player.vx = 0;
-          if (blockedY) player.vy = 0;
-        }
-
-        // Corner assist: moving mostly along an axis and clipped by a tile corner -> slide round it
-        const slide = (axis, d, other) => {
-          const step = Math.min(PLAYER_SPEED * dt * 1.1, 0.3);
-          let best = 0;
-          for (const s of [0.07, 0.14, 0.21, 0.28]) {
-            for (const sg of [1, -1]) {
-              if (other && Math.sign(other) !== sg) continue; // never fight the player's own sideways input
-              const px = axis === 0 ? player.x + d : player.x + sg * s;
-              const py = axis === 0 ? player.y + sg * s : player.y + d;
-              const gx = axis === 0 ? player.x : player.x + sg * s, gy = axis === 0 ? player.y + sg * s : player.y;
-              if (free(gx, gy) && free(px, py)) { if (!best || s < Math.abs(best)) best = sg * s; }
-            }
-            if (best) break;
-          }
-          if (!best) return;
-          const n = Math.sign(best) * Math.min(Math.abs(best), step);
-          if (axis === 0) { if (free(player.x, player.y + n)) player.y += n; }
-          else if (free(player.x + n, player.y)) player.x += n;
-        };
-        if (blockedX && !blockedY && Math.abs(dy) < Math.abs(dx) * 0.6) slide(0, dx, iy);
-        else if (blockedY && !blockedX && Math.abs(dx) < Math.abs(dy) * 0.6) slide(1, dy, ix);
-        else if (blockedX && blockedY) {
-          if (Math.abs(dx) > Math.abs(dy) * 1.6) slide(0, dx, iy);
-          else if (Math.abs(dy) > Math.abs(dx) * 1.6) slide(1, dy, ix);
-        }
+        if (dx) { if (free(player.x + dx, player.y)) player.x += dx; else player.vx = 0; }
+        if (dy) { if (free(player.x, player.y + dy)) player.y += dy; else player.vy = 0; }
       }
 
       function updatePlayer(dt) {
@@ -5097,7 +6309,7 @@
         const pgx = Math.floor(player.x);
         const pgy = Math.floor(player.y);
         for (const p of pickups) {
-          if (p.collected) continue;
+          if (p.collected || p.carriedBy) continue;
           if (Math.hypot(p.x + 0.5 - player.x, p.y + 0.5 - player.y) < 0.62) {
             p.collected = true;
             collectedDiamonds += p.value;
@@ -5164,6 +6376,8 @@
           if (ap.restart <= 0) {
             if (campaign.active && gameState === 'won') {
               if (campaign.level < CAMPAIGN_SIZE) startCampaignLevel(campaign.level + 1);
+            } else if (freePlay && gameState === 'won') {
+              newFreeMap();
             } else {
               resetRun();
             }
@@ -5174,7 +6388,7 @@
         if (gameState !== 'playing') { ap.restart = 1.6; return; }
         if (autoPlay) {
           // Campaign auto-play matches auto-test batch speed; normal auto-play in Edit mode stays slow (1x)
-          if (campaign.active && campaign.auto) {
+          if (campaign.active && campaign.auto && codeOK && campaign.fast) {
             const batchDt = Math.min(0.05, dt || 0.016);
             const frameStart = performance.now();
             let steps = 0;
@@ -5197,6 +6411,7 @@
         strikeFlashTimer = Math.max(0, strikeFlashTimer - dt);
         updateGadgets(dt);
         updatePlayer(dt);
+        updateDoors();
 
         const pCell = grid[idx(Math.floor(player.x), Math.floor(player.y))];
         if (pCell === EXIT) {
@@ -5219,14 +6434,18 @@
           for (let i = 0; i < grid.length; i++) if (grid[i] === EXIT) { exitRush = [i % COLS, (i / COLS) | 0]; break; }
           if (exitRush && !wasRush) {
             exitPosts = computeExitPosts(exitRush[0], exitRush[1]);
-            for (const o of guards) { o.rushStay = 0; o.rushDone = false; }
+            exitWays = computeExitWays(exitRush[0], exitRush[1], guards.filter(o => !o.dead && o.kind !== 'boss3').length);
+            for (const o of guards) { o.rushStay = 0; o.rushDone = false; o.rushWay = null; o.rushBadWay = null; o.rushSpot = null; o.rushHold = 0; o.huntWay = null; }
             if (!bench.active) { sfx.siren(); alarmPulse = { x: exitRush[0] + 0.5, y: exitRush[1] + 0.5, t0: simTime }; }
           }
         }
         updateTeamTactics(dt);
+        updateAlertTeam();
+        updateGemHeist();
         tryAutoBackstab(); // auto-stab: walking up behind a guard stabs it
         for (const g of guards) updateGuard(g, dt);
         separateGuards();
+        updateDoors();
 
         for (const g of guards) {
           if (g.dead || !isBig(g) || g.dashing) continue;
@@ -5269,6 +6488,19 @@
 
         for (let i = bullets.length - 1; i >= 0; i--) {
           const b = bullets[i];
+          if (b.homing) { // guided missile: slow, limited turn rate, only steers while it can see its target
+            b.age = (b.age || 0) + dt;
+            if (b.age > HOMING_GRACE) {
+              let tx = player.x, ty = player.y;
+              if (decoy && decoy.life > 0 && Math.hypot(decoy.x - b.x, decoy.y - b.y) < Math.hypot(tx - b.x, ty - b.y)) { tx = decoy.x; ty = decoy.y; }
+              if (Math.hypot(tx - b.x, ty - b.y) < HOMING_SENSE && hasShotLineOfSight(b.x, b.y, tx, ty)) {
+                const cur = Math.atan2(b.vy, b.vx);
+                const na = rotateToward(cur, Math.atan2(ty - b.y, tx - b.x), HOMING_TURN * dt);
+                b.vx = Math.cos(na) * HOMING_SPEED; b.vy = Math.sin(na) * HOMING_SPEED;
+              }
+            }
+            if (!bench.active && Math.random() < 0.6) fxSparks(b.x, b.y, '#9ec2ff', 1, 0.6, 0.28);
+          }
           b.x += b.vx * dt;
           b.y += b.vy * dt;
           b.life -= dt;
@@ -5297,6 +6529,9 @@
             return;
           }
         }
+
+        updateGrenades(dt);
+        if (gameState !== 'playing') return;
 
         probTimer -= dt;
         if (probTimer <= 0) {
@@ -5461,22 +6696,10 @@
               c.moveTo(px + 4, py + TILE - 4);
               c.lineTo(px + TILE - 4, py + 4);
               c.stroke();
-            } else if (t === BUSH) {
+            } else if (t === BUSH) { // foliage itself is drawn live by drawBushes (sway / rustle); the cache only holds the floor
               c.fillStyle = (x + y) % 2 === 0 ? COLOR_FLOOR : COLOR_FLOOR_ALT;
               c.fillRect(px, py, TILE, TILE);
-              const cx = px + TILE / 2;
-              const cy = py + TILE / 2;
-              c.save();
-              c.fillStyle = COLOR_BUSH;
-              c.strokeStyle = COLOR_BUSH_RIM;
-              c.lineWidth = 1.5;
-              c.beginPath();
-              c.arc(cx - 5, cy + 2, TILE * 0.24, 0, Math.PI * 2);
-              c.arc(cx + 5, cy + 2, TILE * 0.24, 0, Math.PI * 2);
-              c.arc(cx, cy - 4, TILE * 0.28, 0, Math.PI * 2);
-              c.fill();
-              c.stroke();
-              c.restore();
+              c.fillStyle = 'rgba(20,70,40,0.25)'; c.fillRect(px, py, TILE, TILE);
             } else {
               c.fillStyle = (x + y) % 2 === 0 ? COLOR_FLOOR : COLOR_FLOOR_ALT;
               c.fillRect(px, py, TILE, TILE);
@@ -5504,7 +6727,7 @@
         let dirty = !tileCache || !tileSnap;
         if (!dirty) for (let i = 0; i < grid.length; i++) if (grid[i] !== tileSnap[i]) { dirty = true; break; }
         if (dirty) {
-          if (!tileCache) { tileCache = document.createElement('canvas'); tileCache.width = WIDTH; tileCache.height = HEIGHT; }
+          if (!tileCache) { tileCache = document.createElement('canvas'); tileCache.width = WORLD_W; tileCache.height = WORLD_H; }
           paintTiles(tileCache.getContext('2d'), false);
           tileSnap = new Uint8Array(grid);
         }
@@ -5530,31 +6753,42 @@
       }
       if (btnZoom) btnZoom.addEventListener('click', () => { cycleZoom(); btnZoom.blur(); });
       refreshZoomBtn();
+      // Zoom button in the editor: while auto-playing / auto-testing, 1.8x and 2.6x follow the player like in play mode
+      const editFollowZoom = () => mode === 'edit' && (autoPlay || bench.active) && zoomIdx > 0;
       function updateCamera(dt) {
-        const want = (zoomIdx > 0 && mode === 'play' && !bench.active) ? ZOOM_LEVELS[zoomIdx] : 1;
+        if (mode === 'edit' && !editFollowZoom()) { // editor camera (wheel / pinch / pan / +- buttons) also works while auto-testing or auto-playing
+          ed.z = Math.max(fitZ(), ed.z); cam.z = ed.z; const vw = WIDTH / cam.z, vh = HEIGHT / cam.z;
+          ed.x = Math.max(0, Math.min(Math.max(0, WORLD_W - vw), ed.x)); ed.y = Math.max(0, Math.min(Math.max(0, WORLD_H - vh), ed.y));
+          cam.x = ed.x; cam.y = ed.y; cam.init = true; return;
+        }
+        const want = ((mode === 'play' && !bench.active) || editFollowZoom()) ? ZOOM_LEVELS[zoomIdx] : fitZ();
         if (Math.abs(want - cam.z) < 0.004) cam.z = want; else cam.z += (want - cam.z) * Math.min(1, dt * 9);
         const vw = WIDTH / cam.z, vh = HEIGHT / cam.z;
-        const clampX = v => Math.max(0, Math.min(WIDTH - vw, v));
-        const clampY = v => Math.max(0, Math.min(HEIGHT - vh, v));
+        const clampX = v => Math.max(0, Math.min(Math.max(0, WORLD_W - vw), v));
+        const clampY = v => Math.max(0, Math.min(Math.max(0, WORLD_H - vh), v));
         const tx = clampX(player.x * TILE - vw / 2), ty = clampY(player.y * TILE - vh / 2);
         if (!cam.init || Math.abs(tx - cam.x) > vw * 0.7 || Math.abs(ty - cam.y) > vh * 0.7) { cam.x = tx; cam.y = ty; cam.init = true; }
         else { const k = Math.min(1, dt * 7); cam.x = clampX(cam.x + (tx - cam.x) * k); cam.y = clampY(cam.y + (ty - cam.y) * k); }
       }
-      const camOn = () => cam.z > 1.001;
+      const camOn = () => Math.abs(cam.z - 1) > 0.001 || WORLD_W > WIDTH || WORLD_H > HEIGHT;
       function camApply() { ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y); }
 
       function drawMinimap() {
-        const s = 5, mw = COLS * s, mh = ROWS * s, mx = WIDTH - mw - 12, my = 12;
+        const s = Math.min(5, 200 / COLS), mw = COLS * s, mh = ROWS * s, mx = WIDTH - mw - 12, my = 12;
         ctx.save();
-        ctx.fillStyle = 'rgba(6, 10, 18, 0.82)';
+        // see-through: a faint tint and border, semi-transparent terrain; guards, pickups and the player stay solid
+        ctx.fillStyle = 'rgba(6, 10, 18, 0.18)';
         ctx.fillRect(mx - 4, my - 4, mw + 8, mh + 8);
-        ctx.fillStyle = '#121a2a';
+        ctx.fillStyle = 'rgba(18, 26, 42, 0.10)';
         ctx.fillRect(mx, my, mw, mh);
+        ctx.strokeStyle = 'rgba(150, 180, 240, 0.35)'; ctx.lineWidth = 1;
+        ctx.strokeRect(mx - 3.5, my - 3.5, mw + 7, mh + 7);
+        ctx.globalAlpha = 0.5;
         for (let y = 0; y < ROWS; y++) {
           for (let x = 0; x < COLS; x++) {
             const t = grid[idx(x, y)];
             let col = null;
-            if (t === WALL) col = '#4a5878';
+            if (t === WALL) col = '#4a5878'; else if (t === DOOR) col = '#b98a46';
             else if (t === BUSH) col = '#2a8a56';
             else if (t === HOLE) col = '#000000';
             else if (t === GLASS) col = '#3b8fb5';
@@ -5562,6 +6796,7 @@
             if (col) { ctx.fillStyle = col; ctx.fillRect(mx + x * s, my + y * s, s, s); }
           }
         }
+        ctx.globalAlpha = 1;
         for (const p of pickups) {
           if (p.collected) continue;
           ctx.fillStyle = p.big ? '#ff9a3c' : '#ffd426';
@@ -5594,11 +6829,13 @@
       }
 
       function draw() {
-        ctx.clearRect(0, 0, WIDTH, HEIGHT);
+        ctx.clearRect(0, 0, WORLD_W, WORLD_H);
 
         drawTiles();
 
         drawGroundFx();
+        drawDoors();
+        drawBushes();
 
         if (mode === 'edit' && chkGuess.checked) {
           const field = !simOn() ? hideScore : guessProb;
@@ -5841,7 +7078,7 @@
             ctx.restore();
           }
 
-          if (g.windingUp && !g.dead) {
+          if (g.windingUp && !g.dead && g.kind !== 'sniper' && g.kind !== 'grenade') {
             ctx.save();
             ctx.strokeStyle = 'rgba(255, 90, 95, 0.85)';
             ctx.lineWidth = 2;
@@ -5871,8 +7108,11 @@
           ctx.beginPath();
           ctx.arc(b.x * TILE, b.y * TILE, TILE * (b.r || 0.16), 0, Math.PI * 2);
           ctx.fill();
+          if (b.homing) { ctx.shadowBlur = 0; ctx.strokeStyle = '#dbe8ff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(b.x * TILE, b.y * TILE, TILE * (b.r || 0.16) * 1.7, 0, Math.PI * 2); ctx.stroke(); }
           ctx.restore();
         }
+
+        drawGrenades();
 
         if (strikeFlashTimer > 0 && strikeFlashPos) {
           const sx = strikeFlashPos.x * TILE;
@@ -6064,6 +7304,8 @@
         alarmPulse = null;
         player = { x: playerStart.x + 0.5, y: playerStart.y + 0.5, vx: 0, vy: 0 };
         bullets = [];
+        grenades = [];
+        doorSeen.fill(-999);
         fx = [];
         decoy = null;
         decoyCooldown = 0;
@@ -6085,6 +7327,8 @@
         lastSeenVel = { x: 0, y: 0 };
         lastSeenTime = -999;
         alertTimer = 0;
+        teamNextT = 0; gemHeistDone = false;
+        for (const q of pickups) { q.carriedBy = null; }
         probTimer = 0;
         simTime = 0;
         collectedCount = 0;
@@ -6096,7 +7340,7 @@
         for (const g of guards) {
           if (g.kind === 'boss3') continue;
           const z = getGuardZone(g);
-          if (z && z.anchored) { g.postAngle = guardPostAngle(g); g.facing = g.postAngle; g.postT = 4 + (g.seed % 3); }
+          if (z && z.anchored) { g.postSeen = null; g.postAngle = guardPostAngle(g); g.facing = g.postAngle; g.postT = 2.4 + (g.seed % 3) * 0.5; g.postSweepT = 0; }
         }
         setStatus(`Collect all diamonds (${collectedDiamonds}/${totalDiamonds}) to unlock the EXIT.`);
       }
@@ -6112,30 +7356,38 @@
       function computePathPreview() {
         previewRoutes = [];
         const covered = new Uint8Array(COLS * ROWS);
-        const sims = guardStarts.map(gs => ({ x: gs.x + 0.5, y: gs.y + 0.5, path: [], pathCacheKey: '', pathCacheTime: -999, target: null }));
+        // Guard Spacer zones: a guard with a spacer on its spawn stands still; a fenced guard only patrols inside its zone
+        const sims = guardStarts.map(gs => {
+          const zone = computeZoneFrom(gs.x, gs.y);
+          return { x: gs.x + 0.5, y: gs.y + 0.5, path: [], pathCacheKey: '', pathCacheTime: -999, target: null, zone, cov: zone ? new Uint8Array(COLS * ROWS) : null };
+        });
         const routes = sims.map(sm => [[sm.x, sm.y]]);
         const LEGS = 5;
-        const markCovered = (px, py) => {
+        const markCovered = (px, py, cov = covered) => {
           const r = 4;
           for (let y = py - r; y <= py + r; y++) {
             for (let x = px - r; x <= px + r; x++) {
               if (!isWalkable(x, y)) continue;
               if (Math.hypot(x - px, y - py) > r) continue;
-              if (hasLineOfSight(px + 0.5, py + 0.5, x + 0.5, y + 0.5)) covered[idx(x, y)] = 1;
+              if (hasLineOfSight(px + 0.5, py + 0.5, x + 0.5, y + 0.5)) cov[idx(x, y)] = 1;
             }
           }
         };
-        sims.forEach(sm => markCovered(Math.floor(sm.x), Math.floor(sm.y)));
+        sims.forEach(sm => markCovered(Math.floor(sm.x), Math.floor(sm.y), sm.cov || covered));
         for (let leg = 0; leg < LEGS; leg++) {
           for (let i = 0; i < sims.length; i++) {
             const sm = sims[i];
+            if (sm.zone && sm.zone.anchored) continue; // pinned to its post: nothing to patrol
+            const cov = sm.cov || covered;
             const sx = Math.floor(sm.x), sy = Math.floor(sm.y);
             let bestScore = -1, bx = -1, by = -1;
-            for (let y = 1; y < ROWS - 1; y += 2) {
-              for (let x = 1; x < COLS - 1; x += 2) {
-                if (!isBotWalkable(x, y) || covered[idx(x, y)]) continue;
+            const gridStep = sm.zone ? 1 : 2;
+            for (let y = 1; y < ROWS - 1; y += gridStep) {
+              for (let x = 1; x < COLS - 1; x += gridStep) {
+                if (sm.zone && !sm.zone.mask[idx(x, y)]) continue; // stay inside the fenced area
+                if (!isBotWalkable(x, y) || cov[idx(x, y)]) continue;
                 const d = Math.abs(x - sx) + Math.abs(y - sy);
-                if (d < 3) continue;
+                if (d < (sm.zone ? 2 : 3)) continue;
                 let score = (hideScore[idx(x, y)] + 0.15) / (d + 4);
                 for (let j = 0; j < sims.length; j++) {
                   if (j === i) continue;
@@ -6152,15 +7404,29 @@
             }
             if (bx < 0) continue;
             sm.target = [bx, by];
-            const path = findPathFast(sm, bx, by, true);
+            let path;
+            if (sm.zone) { // fenced guard: route stays on the zone's own tiles (breadth-first search inside the zone mask)
+              const prev = new Int32Array(COLS * ROWS).fill(-1), start = idx(sx, sy), goal = idx(bx, by);
+              const queue = [start]; prev[start] = start;
+              for (let qi = 0; qi < queue.length && prev[goal] < 0; qi++) {
+                const cx = queue[qi] % COLS, cy = (queue[qi] - cx) / COLS;
+                for (const [ddx, ddy] of DIRS4) {
+                  const nx = cx + ddx, ny = cy + ddy;
+                  if (!inBounds(nx, ny) || !sm.zone.mask[idx(nx, ny)] || prev[idx(nx, ny)] >= 0 || !isGuardWalkable(nx, ny)) continue;
+                  prev[idx(nx, ny)] = queue[qi]; queue.push(idx(nx, ny));
+                }
+              }
+              path = [];
+              if (prev[goal] >= 0) for (let c = goal; c !== start; c = prev[c]) path.unshift([c % COLS, Math.floor(c / COLS)]);
+            } else path = findPathFast(sm, bx, by, true);
             if (!path.length) continue;
             for (let k = 0; k < path.length; k++) {
               routes[i].push([path[k][0] + 0.5, path[k][1] + 0.5]);
-              if (k % 3 === 0) markCovered(path[k][0], path[k][1]);
+              if (k % 3 === 0) markCovered(path[k][0], path[k][1], cov);
             }
             const last = path[path.length - 1];
             sm.x = last[0] + 0.5; sm.y = last[1] + 0.5;
-            markCovered(last[0], last[1]);
+            markCovered(last[0], last[1], cov);
             routes[i].legEnds = routes[i].legEnds || [];
             routes[i].legEnds.push(routes[i].length - 1);
           }
@@ -6184,7 +7450,7 @@
         if (center) c.translate(-14, 0);
         c.shadowBlur = 0; c.lineJoin = 'round'; c.lineCap = 'round';
         const rc = fx ? fx.recoil : 0, wd = fx ? fx.wind : 0;
-        const MUZZLE = { elite: 23, burst: 25, shotgun: 28, ricochet: 31, boss1: 29, orb: 32, boss3: 0 };
+        const MUZZLE = { elite: 23, burst: 25, shotgun: 28, ricochet: 31, boss1: 29, orb: 32, boss3: 0, homing: 31, sniper: 35, grenade: 26 };
         if (fx) {
           if (kind === 'boss3') { // hammer: lifts while charging, slams down on release
             c.translate(0, 0); c.rotate(-wd * 0.9 + rc * 0.7);
@@ -6234,6 +7500,27 @@
           c.fillStyle = color; c.fillRect(10, -1.2, 6, 2.4);
           c.strokeStyle = color; c.lineWidth = 1.5;
           c.beginPath(); c.moveTo(23, 0); c.lineTo(25.8, -3.8); c.lineTo(28.4, 1.6); c.lineTo(31.2, -2.8); c.stroke();
+        } else if (kind === 'homing') { // missile tube with a guided warhead
+          rect(5, -3.2, 19, 6.4, DARK);
+          rect(22, -3.9, 4, 7.8, METAL);
+          c.beginPath(); c.moveTo(26, -3); c.lineTo(31.5, 0); c.lineTo(26, 3); c.closePath();
+          c.fillStyle = color; c.fill(); c.strokeStyle = LINE; c.lineWidth = 0.9; c.stroke();
+          c.fillStyle = color; c.fillRect(8, -1, 11, 2);
+          rect(10, 3.2, 3.6, 4.4, DARK);
+        } else if (kind === 'sniper') { // long rifle with a scope
+          rect(2, -2.2, 7, 4.4, WOOD);
+          rect(9, -1.6, 27, 2.8, METAL);
+          rect(12, -4.8, 10, 2.8, DARK);
+          c.fillStyle = color; c.fillRect(20.2, -4.3, 1.6, 1.8);
+          c.strokeStyle = METAL; c.lineWidth = 1;
+          c.beginPath(); c.moveTo(27, 1.2); c.lineTo(25, 6); c.moveTo(27, 1.2); c.lineTo(30, 6); c.stroke();
+        } else if (kind === 'grenade') { // stubby launcher with a round drum
+          rect(7, -3, 15, 6, DARK);
+          rect(21, -4.2, 5, 8.4, METAL);
+          c.beginPath(); c.arc(13.5, 0, 4.4, 0, Math.PI * 2);
+          c.fillStyle = color; c.fill(); c.strokeStyle = LINE; c.lineWidth = 0.9; c.stroke();
+          c.strokeStyle = LINE; c.beginPath(); c.moveTo(13.5, -4.4); c.lineTo(13.5, 4.4); c.moveTo(9.1, 0); c.lineTo(17.9, 0); c.stroke();
+          rect(9, 3, 3.4, 4.6, DARK);
         } else if (kind === 'melee') { // machete
           rect(4.5, -1.2, 7, 2.4, WOOD);
           rect(11.5, -3.6, 1.8, 7.2, DARK);
@@ -6289,6 +7576,218 @@
       }
       let playerFaceA = 0;
 
+      // =========================================================================
+      // Doors & bushes: animated foliage, swinging doors, plus sfx / vfx for both
+      // =========================================================================
+      let bushRustle = new Float32Array(COLS * ROWS);          // 0..1 shake energy of each bush tile
+      let doorAnim = new Float32Array(COLS * ROWS).fill(-1);   // 0 closed .. 1 fully open (eased)
+      let doorWasOpen = new Uint8Array(COLS * ROWS);
+      const bushHash = (x, y, k = 0) => {
+        let h = (Math.imul(x + 1, 73856093) ^ Math.imul(y + 1, 19349663) ^ Math.imul(k + 7, 83492791)) >>> 0;
+        h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995) >>> 0;
+        return ((h ^ (h >>> 15)) >>> 0) / 4294967295;
+      };
+      const BUSH_LAYER_COL = ['#123f27', '#1c6340', '#2b8a52'];
+      const LEAF_COLS = ['#2f9558', '#4fc47a', '#7df0a6', '#1d6a40'];
+
+      // sound effects (volume/pan let far-away guards be heard quietly from the right side)
+      Object.assign(sfx, {
+        bush(v = 1, pan = 0) { // rustle: two filtered noise swishes
+          playNoiseBurst(0.24, 0.085 * v, 3400, 0, 'bandpass', 1500, pan);
+          playNoiseBurst(0.16, 0.05 * v, 5200, 0.05, 'highpass', 0, pan);
+        },
+        bushStep(v = 1, pan = 0) {
+          playNoiseBurst(0.1, 0.04 * v, 3800, 0, 'bandpass', 2000, pan);
+        },
+        doorOpen(v = 1, pan = 0) { // latch click + wooden creak
+          playNoiseBurst(0.03, 0.08 * v, 1900, 0, 'bandpass', 0, pan);
+          playTone({ freq: 150, endFreq: 245, duration: 0.3, type: 'sawtooth', gain: 0.045 * v, lp: 750, delay: 0.03, pan });
+          playTone({ freq: 215, endFreq: 165, duration: 0.2, type: 'sawtooth', gain: 0.03 * v, lp: 650, delay: 0.14, pan });
+        },
+        doorClose(v = 1, pan = 0) { // soft thud + latch
+          playTone({ freq: 125, endFreq: 52, duration: 0.15, type: 'sine', gain: 0.15 * v, pan });
+          playNoiseBurst(0.07, 0.08 * v, 700, 0, 'lowpass', 0, pan);
+          playNoiseBurst(0.02, 0.05 * v, 2600, 0.07, 'bandpass', 0, pan);
+        }
+      });
+
+      // falling leaf particles (kind 'leaf' is rendered in drawParticles)
+      function leafFx(tx, ty, n, power = 1, spread = 0.4) {
+        const now = performance.now();
+        for (let i = 0; i < n; i++) {
+          const a = Math.random() * Math.PI * 2, v = TILE * power * (0.6 + Math.random() * 1.4);
+          fxParts.push({ kind: 'leaf', x: (tx + (Math.random() - 0.5) * spread * 2) * TILE, y: (ty + (Math.random() - 0.5) * spread * 2) * TILE,
+            vx: Math.cos(a) * v, vy: Math.sin(a) * v - TILE * 0.9, grav: TILE * 4.5, drag: 2.4, t0: now, life: 0.7 + Math.random() * 0.6,
+            color: LEAF_COLS[(Math.random() * LEAF_COLS.length) | 0], r: 2.4 + Math.random() * 1.6, rot: Math.random() * 6.28, spin: (Math.random() - 0.5) * 9, flip: 4 + Math.random() * 6 });
+        }
+        if (fxParts.length > 420) fxParts.splice(0, fxParts.length - 420);
+      }
+      function audioMix(tx, ty) { // distance -> volume, horizontal offset -> pan (relative to the player)
+        const d = Math.hypot(tx - player.x, ty - player.y);
+        return { v: Math.max(0, 1 - d / 14), pan: Math.max(-0.8, Math.min(0.8, (tx - player.x) / 12)) };
+      }
+      function bushEnterFx(i, isPlayer, leaving) {
+        const tx = (i % COLS) + 0.5, ty = Math.floor(i / COLS) + 0.5;
+        bushRustle[i] = Math.max(bushRustle[i], leaving ? 0.7 : 1);
+        leafFx(tx, ty, isPlayer ? (leaving ? 5 : 9) : 4, isPlayer ? 1.1 : 0.8);
+        const m = isPlayer ? { v: 1, pan: 0 } : audioMix(tx, ty);
+        if (m.v > 0.05) sfx.bush(m.v * (leaving ? 0.7 : 1), m.pan);
+      }
+      function doorFx(i, opening) {
+        const x = i % COLS, y = Math.floor(i / COLS), tx = x + 0.5, ty = y + 0.5;
+        const horiz = !isWalkable(x - 1, y) && !isWalkable(x + 1, y);
+        const now = performance.now();
+        for (let k = 0; k < (opening ? 3 : 5); k++) {
+          const side = k % 2 ? 1 : -1;
+          fxParts.push({ x: tx * TILE + (horiz ? (Math.random() - 0.5) * TILE * 0.7 : 0), y: ty * TILE + (horiz ? 0 : (Math.random() - 0.5) * TILE * 0.7),
+            vx: horiz ? (Math.random() - 0.5) * 12 : side * (6 + Math.random() * 10), vy: horiz ? side * (6 + Math.random() * 10) : -3 - Math.random() * 5,
+            t0: now, life: 0.5, color: '#bda079', r: 2.4, dust: true, a: opening ? 0.2 : 0.3 });
+        }
+        fxRing(tx, ty, opening ? '#ffd68a' : '#c9a36b', 0.2, opening ? 0.85 : 1.0, 0.28, 1.6, opening ? 0.45 : 0.6);
+        if (!opening) fxSparks(tx, ty, '#e8c791', 4, 2.2, 0.25);
+        const m = audioMix(tx, ty);
+        if (m.v > 0.05) (opening ? sfx.doorOpen : sfx.doorClose)(m.v, m.pan);
+      }
+
+      let _bushPrevP = -1, _bushStepT = 0;
+      function scanFx3() { // enter/leave bush, rustle while moving through it, doors opening/closing
+        if (!simOn() || gameState !== 'playing') { _bushPrevP = -1; doorWasOpen.fill(0); return; }
+        if (bench.active || (autoPlay && campaign.active && campaign.auto)) return;
+        const now = performance.now();
+        const pgx = Math.floor(player.x), pgy = Math.floor(player.y);
+        const pi = inBounds(pgx, pgy) && grid[idx(pgx, pgy)] === BUSH ? idx(pgx, pgy) : -1;
+        if (pi !== _bushPrevP) {
+          if (pi >= 0) bushEnterFx(pi, true, false); else if (_bushPrevP >= 0) bushEnterFx(_bushPrevP, true, true);
+          _bushPrevP = pi;
+        } else if (pi >= 0 && Math.hypot(player.vx, player.vy) > 1.2 && now - _bushStepT > 250) {
+          _bushStepT = now; bushRustle[pi] = Math.max(bushRustle[pi], 0.55);
+          leafFx(player.x, player.y, 1, 0.6, 0.15); sfx.bushStep(1, 0);
+        }
+        for (const g of guards) {
+          if (g.dead) continue;
+          const gx = Math.floor(g.x), gy = Math.floor(g.y);
+          const gi = inBounds(gx, gy) && grid[idx(gx, gy)] === BUSH ? idx(gx, gy) : -1;
+          if (gi !== (g._bushI === undefined ? -1 : g._bushI)) { if (gi >= 0) bushEnterFx(gi, false, false); g._bushI = gi; }
+        }
+        for (let i = 0; i < grid.length; i++) {
+          if (grid[i] !== DOOR) continue;
+          const open = simTime - doorSeen[i] < DOOR_MEMORY ? 1 : 0;
+          if (open !== doorWasOpen[i]) { doorWasOpen[i] = open; doorFx(i, !!open); }
+        }
+      }
+
+      // One bush tile: layered, swaying leaf clusters. front=true draws only the front layer (canopy over a hidden unit).
+      function paintBushLeaves(c, x, y, t, rus, front) {
+        const cx = x * TILE + TILE / 2, cy = y * TILE + TILE / 2;
+        const nBlob = 8;
+        for (let layer = front ? 2 : 0; layer < 3; layer++) {
+          for (let k = layer; k < nBlob; k += 3) {
+            const hx = bushHash(x, y, k * 3 + 1), hy = bushHash(x, y, k * 3 + 2), hr = bushHash(x, y, k * 3 + 3);
+            const sway = Math.sin(t * 1.7 + x * 1.3 + y * 0.9 + k * 0.7) * (0.6 + layer * 0.55);
+            const jit = rus * Math.sin(t * 40 + k * 2.3) * 2.4;
+            const bx = cx + (hx - 0.5) * TILE * 0.56 + sway + jit;
+            const by = cy + (hy - 0.5) * TILE * 0.5 + layer * 1.2 + (rus ? Math.cos(t * 33 + k) * rus * 1.4 : 0);
+            const r = TILE * (0.17 + 0.09 * hr) * (1 + rus * 0.08);
+            c.fillStyle = BUSH_LAYER_COL[layer];
+            c.beginPath(); c.arc(bx, by, r, 0, Math.PI * 2); c.fill();
+            if (layer > 0) { c.strokeStyle = `rgba(91,227,140,${0.22 + layer * 0.14})`; c.lineWidth = 1; c.stroke(); }
+            if (layer === 2) { // light catching the upper-left of the front blobs
+              c.fillStyle = 'rgba(160,255,190,0.28)';
+              c.beginPath(); c.ellipse(bx - r * 0.3, by - r * 0.38, r * 0.5, r * 0.3, -0.5, 0, Math.PI * 2); c.fill();
+            }
+          }
+        }
+        if (!front && bushHash(x, y, 50) < 0.5) { // berries / blossoms
+          const bc = ['#ff6b8b', '#ffd45e', '#ffffff'][Math.floor(bushHash(x, y, 51) * 3)];
+          for (let b = 0; b < 3; b++) {
+            const bx = cx + (bushHash(x, y, 60 + b) - 0.5) * TILE * 0.5 + Math.sin(t * 1.7 + x * 1.3 + y * 0.9) * 1.1;
+            const by = cy + (bushHash(x, y, 70 + b) - 0.5) * TILE * 0.42;
+            c.fillStyle = bc; c.beginPath(); c.arc(bx, by, 1.9, 0, Math.PI * 2); c.fill();
+            c.fillStyle = 'rgba(255,255,255,0.75)'; c.fillRect(bx - 0.8, by - 0.9, 0.9, 0.9);
+          }
+        }
+      }
+      let _bushT = 0;
+      function drawBushes() {
+        const now = performance.now(), dt = Math.min(0.05, Math.max(0, (now - (_bushT || now)) / 1000)); _bushT = now;
+        const t = now / 1000;
+        ctx.save();
+        for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+          const i = idx(x, y);
+          if (grid[i] !== BUSH) continue;
+          bushRustle[i] = Math.max(0, bushRustle[i] - dt * 2.2);
+          const cx = x * TILE + TILE / 2, cy = y * TILE + TILE / 2;
+          ctx.fillStyle = 'rgba(0,0,0,0.3)'; // ground shadow
+          ctx.beginPath(); ctx.ellipse(cx, cy + TILE * 0.3, TILE * 0.42, TILE * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+          paintBushLeaves(ctx, x, y, t, bushRustle[i], false);
+        }
+        ctx.restore();
+      }
+      function drawBushCanopy() { // foliage in front of a hidden player: you read as "inside" the bush
+        if (!simOn() || gameState !== 'playing') return;
+        const gx = Math.floor(player.x), gy = Math.floor(player.y);
+        if (!inBounds(gx, gy) || grid[idx(gx, gy)] !== BUSH) return;
+        const t = performance.now() / 1000, pulse = 0.5 + 0.5 * Math.sin(t * 3);
+        ctx.save();
+        ctx.globalAlpha = 0.5 + 0.1 * pulse;
+        const cx = gx * TILE + TILE / 2, cy = gy * TILE + TILE / 2;
+        ctx.strokeStyle = '#5be38c'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]); ctx.lineDashOffset = -t * 6;
+        ctx.beginPath(); ctx.arc(cx, cy, TILE * (0.56 + 0.04 * pulse), 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 0.82;
+        paintBushLeaves(ctx, gx, gy, t, bushRustle[idx(gx, gy)], true);
+        ctx.restore();
+      }
+
+      // Doors: a closed wooden door blocks sight and bullets. It swings open while someone stands on it and for 1s after.
+      function drawDoors() {
+        const now = performance.now(), dt = Math.min(0.05, Math.max(0, (now - (drawDoors._t || now)) / 1000)); drawDoors._t = now;
+        for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+          const i = idx(x, y);
+          if (grid[i] !== DOOR) continue;
+          const px = x * TILE, py = y * TILE;
+          const age = simOn() ? simTime - doorSeen[i] : 999;
+          const target = age < DOOR_MEMORY ? 1 : 0;
+          let a = doorAnim[i] < 0 ? target : doorAnim[i];
+          a += (target - a) * Math.min(1, dt * (target ? 16 : 10));
+          if (Math.abs(target - a) < 0.004) a = target;
+          doorAnim[i] = a;
+          const horiz = !isWalkable(x - 1, y) && !isWalkable(x + 1, y); // wall runs left-right: the leaf spans the tile horizontally
+          const dir = bushHash(x, y, 9) < 0.5 ? 1 : -1;
+          ctx.save();
+          // door frame posts (always visible, the wall edge around the doorway)
+          ctx.fillStyle = '#2b1b0d';
+          if (horiz) { ctx.fillRect(px, py, 3, TILE); ctx.fillRect(px + TILE - 3, py, 3, TILE); }
+          else { ctx.fillRect(px, py, TILE, 3); ctx.fillRect(px, py + TILE - 3, TILE, 3); }
+          if (a > 0.02) { ctx.fillStyle = `rgba(255, 214, 122, ${0.13 * a})`; ctx.fillRect(px, py, TILE, TILE); }
+          // leaf: hinged at one end, swings up to ~90deg and thins out as it turns edge-on
+          const ease = a * a * (3 - 2 * a);
+          const L = (TILE - 2) * (1 - 0.45 * ease), th = (TILE - 2) + (7 - (TILE - 2)) * Math.min(1, ease * 3.2); // an open leaf folds back inside the doorway
+          const ang = ease * dir * Math.PI * 0.48;
+          const hx = horiz ? px + 1 : px + TILE / 2, hy = horiz ? py + TILE / 2 : py + 1;
+          ctx.translate(hx, hy);
+          ctx.rotate((horiz ? 0 : Math.PI / 2) + ang);
+          if (a > 0.05) { ctx.fillStyle = `rgba(0,0,0,${0.3 * a})`; ctx.fillRect(2, -th / 2 + 3, L, th); }
+          const g = ctx.createLinearGradient(0, -th / 2, L, th / 2);
+          g.addColorStop(0, '#966331'); g.addColorStop(0.5, '#7a4d24'); g.addColorStop(1, '#5a3817');
+          ctx.fillStyle = g; ctx.fillRect(0, -th / 2, L, th);
+          ctx.strokeStyle = '#2e1a0b'; ctx.lineWidth = 1.8; ctx.strokeRect(0.5, -th / 2 + 0.5, L - 1, th - 1);
+          ctx.strokeStyle = 'rgba(0,0,0,0.33)'; ctx.lineWidth = 1; ctx.beginPath();
+          for (let k = 1; k < 4; k++) { ctx.moveTo((L * k) / 4, -th / 2 + 1.5); ctx.lineTo((L * k) / 4, th / 2 - 1.5); }
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(255,225,170,0.2)'; ctx.beginPath(); // wood-grain highlight
+          for (let k = 0; k < 4; k++) { const gx = (L * (k + 0.5)) / 4 - 2; ctx.moveTo(gx, -th / 2 + 2.5); ctx.lineTo(gx, th / 2 - 2.5); }
+          ctx.stroke();
+          if (th > 14) { ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.strokeRect(3.5, -th / 2 + 3.5, L - 7, th - 7); }
+          ctx.fillStyle = '#c9c9d4'; // iron hinges
+          ctx.fillRect(1, -th / 2 + 1, 3, 3); ctx.fillRect(1, th / 2 - 4, 3, 3);
+          ctx.fillStyle = '#f0c75e'; ctx.strokeStyle = '#4a3208'; ctx.lineWidth = 1; // brass handle
+          ctx.beginPath(); ctx.arc(L - 5, 0, 2.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillRect(L - 6, -1.2, 1, 1);
+          ctx.restore();
+        }
+      }
+
       // Guard Spacers are invisible in play; the editor shows them as dashed amber tiles.
       function drawSpacers() {
         if (mode !== 'edit') return;
@@ -6319,7 +7818,13 @@
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         previewRoutes.forEach((route, i) => {
-          if (route.length < 2) return;
+          if (route.length < 2) { // standing guard (spacer on its spawn): ring around the post instead of a route
+            if (route.length === 1) {
+              ctx.strokeStyle = PATH_COLORS[i % PATH_COLORS.length]; ctx.globalAlpha = 0.85; ctx.lineWidth = 2; ctx.setLineDash([3, 3]);
+              ctx.beginPath(); ctx.arc(route[0][0] * TILE, route[0][1] * TILE, TILE * 0.55, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+            }
+            return;
+          }
           const col = PATH_COLORS[i % PATH_COLORS.length];
           ctx.strokeStyle = col;
           ctx.globalAlpha = 0.85;
@@ -6377,6 +7882,10 @@
           grid[i] = BUSH;
           pickupStarts = pickupStarts.filter(p => !(p.x === gx && p.y === gy));
           guardStarts = guardStarts.filter(g => !(g.x === gx && g.y === gy));
+        } else if (activeTool === 'door') {
+          grid[i] = DOOR;
+          pickupStarts = pickupStarts.filter(p => !(p.x === gx && p.y === gy));
+          guardStarts = guardStarts.filter(g => !(g.x === gx && g.y === gy));
         } else if (activeTool === 'pickup' || activeTool === 'bigpickup') {
           grid[i] = FLOOR;
           const big = activeTool === 'bigpickup';
@@ -6402,12 +7911,12 @@
             if (old) guardStarts = guardStarts.filter(g => g !== old);
             guardStarts.push(kind ? { x: gx, y: gy, kind } : { x: gx, y: gy });
           } else {
-            setStatus(`Not enough guard slots for that (${guardBudgetUsed()}/${MAX_GUARDS} used, ${kind ? `costs ${newCost}` : 'guard costs 1'}).`);
-            computeHideScores();
-            if (needRestart) resetRun();
+            setStatus(`Not enough guard slots for that (${guardBudgetUsed()} used, ${kind ? `costs ${newCost}` : 'guard costs 1'}).`);
+            if (!bulk) computeHideScores();
+            if (needRestart && !bulk) resetRun();
             return;
           }
-          setStatus(`Guard slots: ${guardBudgetUsed()}/${MAX_GUARDS} (special guards = 2)`);
+          setStatus(`Guard slots: ${guardBudgetUsed()} (special guards = 2)`);
         } else if (activeTool === 'erase') {
           grid[i] = FLOOR;
           spacer[i] = 0;
@@ -6415,8 +7924,8 @@
           guardStarts = guardStarts.filter(g => !(g.x === gx && g.y === gy));
         }
 
-        computeHideScores();
-        if (needRestart) resetRun();
+        if (!bulk) computeHideScores();
+        if (needRestart && !bulk) resetRun();
       }
 
       function setMode(nextMode) {
@@ -6429,6 +7938,7 @@
         palette.classList.toggle('flex', mode === 'edit');
 
         const isEdit = mode === 'edit';
+        document.body.classList.toggle('editing', isEdit); if (!isEdit) { ed.z = fitZ(); ed.rect = null; }
         lblAuto.classList.toggle('hidden', !isEdit);
         lblAuto.classList.toggle('flex', isEdit);
         lblGuess.classList.toggle('hidden', !isEdit);
@@ -6445,14 +7955,14 @@
           renderAutoTestStats();
           if (autoPlay) resetRun();
           refreshCampaignUI();
-          setStatus(`Map Editor: select a tool and click or drag. Guard slots: ${guardBudgetUsed()}/${MAX_GUARDS} (special = 2). Tick "Show guard paths" to preview patrol routes.`);
+          setStatus(`Map Editor: select a tool and click or drag. Guard slots: ${guardBudgetUsed()} (special = 2). Tick "Show guard paths" to preview patrol routes.`);
         }
       }
 
       function getCellFromPointer(evt) {
         const rect = canvas.getBoundingClientRect();
-        const x = Math.floor(((evt.clientX - rect.left) * (canvas.width / rect.width)) / TILE);
-        const y = Math.floor(((evt.clientY - rect.top) * (canvas.height / rect.height)) / TILE);
+        const x = Math.floor((cam.x + ((evt.clientX - rect.left) * (canvas.width / rect.width)) / cam.z) / TILE);
+        const y = Math.floor((cam.y + ((evt.clientY - rect.top) * (canvas.height / rect.height)) / cam.z) / TILE);
         return [x, y];
       }
 
@@ -6477,9 +7987,9 @@
       // Map import / export (clipboard). Format: JSON {v:1, tiles:[26 strings], player, guards, pickups}.
       // Tiles: # wall  . floor  w glass  o hole  b bush  X exit. Also accepts 26 raw rows in the campaign text format.
       // =========================================================================
-      const MAP_TILE_CH = { [WALL]: '#', [FLOOR]: '.', [GLASS]: 'w', [HOLE]: 'o', [BUSH]: 'b', [EXIT]: 'X' };
-      const MAP_CH_TILE = { '#': WALL, '.': FLOOR, w: GLASS, o: HOLE, b: BUSH, X: EXIT };
-      const MAP_KINDS = ['elite', 'burst', 'shotgun', 'ricochet', 'melee', 'boss1', 'boss2', 'boss3'];
+      const MAP_TILE_CH = { [WALL]: '#', [FLOOR]: '.', [GLASS]: 'w', [HOLE]: 'o', [BUSH]: 'b', [EXIT]: 'X', [DOOR]: 'd' };
+      const MAP_CH_TILE = { '#': WALL, '.': FLOOR, w: GLASS, o: HOLE, b: BUSH, X: EXIT, d: DOOR };
+      const MAP_KINDS = ['elite', 'burst', 'shotgun', 'ricochet', 'melee', 'homing', 'sniper', 'grenade', 'boss1', 'boss2', 'boss3'];
       function exportMapText() {
         const tiles = [];
         for (let y = 0; y < ROWS; y++) { let r = ''; for (let x = 0; x < COLS; x++) r += MAP_TILE_CH[grid[idx(x, y)]] || '.'; tiles.push(r); }
@@ -6497,16 +8007,19 @@
       function parseMapText(text) {
         text = String(text || '').trim();
         if (!text) throw new Error('Clipboard is empty.');
-        const okPt = o => o && Number.isInteger(o.x) && Number.isInteger(o.y) && inBounds(o.x, o.y);
-        let g = new Uint8Array(COLS * ROWS).fill(WALL), player = null, guards = [], picks = [], spacers = [];
+        let C = COLS, R = ROWS; const ix = (x, y) => y * C + x; const inB = (x, y) => x >= 0 && y >= 0 && x < C && y < R;
+        const okPt = o => o && Number.isInteger(o.x) && Number.isInteger(o.y) && inB(o.x, o.y);
+        let g = null, player = null, guards = [], picks = [], spacers = [];
         if (text[0] === '{') {
           let d; try { d = JSON.parse(text); } catch (_) { throw new Error('Not valid map data (bad JSON).'); }
           if (!d || !Array.isArray(d.tiles)) throw new Error('Not a map: missing "tiles".');
-          if (d.cols !== COLS || d.rows !== ROWS || d.tiles.length !== ROWS) throw new Error(`Map size must be ${COLS}x${ROWS}.`);
-          for (let y = 0; y < ROWS; y++) {
+          C = d.cols; R = d.rows;
+          if (!(C >= 20 && C <= 120 && R >= 20 && R <= 80) || d.tiles.length !== R) throw new Error('Map size must be 20-120 wide and 20-80 tall.');
+          g = new Uint8Array(C * R).fill(WALL);
+          for (let y = 0; y < R; y++) {
             const row = String(d.tiles[y]);
-            if (row.length !== COLS) throw new Error(`Row ${y + 1} must be ${COLS} characters long.`);
-            for (let x = 0; x < COLS; x++) { const t = MAP_CH_TILE[row[x]]; if (t === undefined) throw new Error(`Unknown tile "${row[x]}" at row ${y + 1}.`); g[idx(x, y)] = t; }
+            if (row.length !== C) throw new Error(`Row ${y + 1} must be ${C} characters long.`);
+            for (let x = 0; x < C; x++) { const t = MAP_CH_TILE[row[x]]; if (t === undefined) throw new Error(`Unknown tile "${row[x]}" at row ${y + 1}.`); g[ix(x, y)] = t; }
           }
           if (!okPt(d.player)) throw new Error('Missing or invalid player start.');
           player = { x: d.player.x, y: d.player.y };
@@ -6519,11 +8032,13 @@
           for (const o of (Array.isArray(d.spacers) ? d.spacers : [])) { if (Array.isArray(o) && okPt({ x: o[0], y: o[1] })) spacers.push([o[0], o[1]]); }
         } else { // raw rows (same characters as the campaign levels)
           const rows = text.split(/\r?\n/).filter(l => l.length);
-          if (rows.length !== ROWS) throw new Error(`Expected ${ROWS} rows, got ${rows.length}.`);
-          const kinds = { e: 'elite', u: 'burst', s: 'shotgun', r: 'ricochet', m: 'melee', '1': 'boss1', '2': 'boss2', '3': 'boss3' };
-          for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
-            const c = rows[y][x] || '#', i = idx(x, y);
-            g[i] = c === '#' ? WALL : c === 'w' ? GLASS : c === 'o' ? HOLE : c === 'b' ? BUSH : c === 'X' ? EXIT : FLOOR;
+          R = rows.length; C = Math.max(...rows.map(r => r.length));
+          if (!(C >= 20 && C <= 120 && R >= 20 && R <= 80)) throw new Error('Map must be 20-120 wide and 20-80 tall.');
+          g = new Uint8Array(C * R).fill(WALL);
+          const kinds = { e: 'elite', u: 'burst', s: 'shotgun', r: 'ricochet', m: 'melee', h: 'homing', n: 'sniper', t: 'grenade', '1': 'boss1', '2': 'boss2', '3': 'boss3' };
+          for (let y = 0; y < R; y++) for (let x = 0; x < C; x++) {
+            const c = rows[y][x] || '#', i = ix(x, y);
+            g[i] = c === '#' ? WALL : c === 'w' ? GLASS : c === 'o' ? HOLE : c === 'b' ? BUSH : c === 'X' ? EXIT : c === 'd' ? DOOR : FLOOR;
             if (c === 'P') player = { x, y };
             if (c === 'D') picks.push({ x, y });
             if (c === 'B') picks.push({ x, y, big: true });
@@ -6531,15 +8046,16 @@
           }
           if (!player) throw new Error('No player start ("P") found.');
         }
-        for (let x = 0; x < COLS; x++) { g[idx(x, 0)] = WALL; g[idx(x, ROWS - 1)] = WALL; }
-        for (let y = 0; y < ROWS; y++) { g[idx(0, y)] = WALL; g[idx(COLS - 1, y)] = WALL; }
-        if (g[idx(player.x, player.y)] === WALL) throw new Error('Player start is inside a wall.');
+        for (let x = 0; x < C; x++) { g[ix(x, 0)] = WALL; g[ix(x, R - 1)] = WALL; }
+        for (let y = 0; y < R; y++) { g[ix(0, y)] = WALL; g[ix(C - 1, y)] = WALL; }
+        if (g[ix(player.x, player.y)] === WALL) throw new Error('Player start is inside a wall.');
         if (!g.some(t => t === EXIT)) throw new Error('Map has no EXIT tile.');
-        const solid = o => g[idx(o.x, o.y)] === WALL;
-        return { grid: g, player, guards: guards.filter(o => !solid(o)), pickups: picks.filter(o => !solid(o)), spacers: spacers.filter(o => g[idx(o[0], o[1])] !== WALL) };
+        const solid = o => g[ix(o.x, o.y)] === WALL;
+        return { cols: C, rows: R, grid: g, player, guards: guards.filter(o => !solid(o)), pickups: picks.filter(o => !solid(o)), spacers: spacers.filter(o => g[ix(o[0], o[1])] !== WALL) };
       }
       function applyImportedMap(m) {
         campaign.active = false; freePlay = false; autoPlay = false;
+        setWorld(m.cols, m.rows);
         grid = m.grid; playerStart = m.player; guardStarts = m.guards; pickupStarts = m.pickups;
         spacer.fill(0);
         for (const [sx, sy] of (m.spacers || [])) spacer[idx(sx, sy)] = 1;
@@ -6560,6 +8076,7 @@
       }
       function tryImport(text) {
         try {
+          if (/^\s*\{\s*"camp"/.test(text)) { const ok = importCampaign(text); return ok; }
           const m = parseMapText(text);
           applyImportedMap(m);
           closeMapIO();
@@ -6598,7 +8115,7 @@
       });
       chkAuto.addEventListener('change', () => { autoPlay = mode === 'edit' && chkAuto.checked; if (autoPlay) resetRun(); });
       chkPaths.addEventListener('change', () => { previewDirty = true; previewTime = 0; });
-      btnGenerate.addEventListener('click', () => { previewDirty = true; generateSmartMap(); });
+      btnGenerate.addEventListener('click', () => { previewDirty = true; generateSmartMap({ cols: COLS, rows: ROWS }); });
 
       btnAutoTest.addEventListener('click', () => {
         if (mode !== 'edit') setMode('edit');
@@ -6610,30 +8127,109 @@
         autoPlay = true;
         chkAuto.checked = true;
         previewDirty = true;
-        generateSmartMap({ silent: true });
+        generateSmartMap({ silent: true, cols: COLS, rows: ROWS });
         setStatus(`Auto-test ${bench.runs}/∞ — infinite batch simulation running...`);
       });
 
       palette.querySelectorAll('button[data-tool]').forEach(btn => {
         btn.addEventListener('click', () => {
           activeTool = btn.dataset.tool;
-          palette.querySelectorAll('button[data-tool]').forEach(b => b.classList.toggle('active', b === btn));
+          document.querySelectorAll('button[data-tool]').forEach(b => b.classList.toggle('active', b === btn));
         });
       });
 
+      const ptrs = new Map(); let gest = null;
+      const TILE_OF = { floor: FLOOR, wall: WALL, glass: GLASS, hole: HOLE, bush: BUSH, door: DOOR, erase: FLOOR };
+      const canFill = () => activeTool in TILE_OF || activeTool === 'spacer';
+      function canvasPt(cx, cy) { const r = canvas.getBoundingClientRect(); return [(cx - r.left) * canvas.width / r.width, (cy - r.top) * canvas.height / r.height]; }
+      function zoomAt(px, py, nz) { nz = Math.max(fitZ(), Math.min(6, nz)); const wx = ed.x + px / ed.z, wy = ed.y + py / ed.z; ed.z = nz; ed.x = wx - px / nz; ed.y = wy - py / nz; }
+      function bulkRun(fn) { bulk = true; try { fn(); } finally { bulk = false; } computeHideScores(); if (autoPlay) resetRun(); }
+      function bucketFill(gx, gy) {
+        if (!inBounds(gx, gy)) return;
+        const sp = activeTool === 'spacer';
+        const val = i => sp ? spacer[i] : grid[i];
+        const t0 = val(idx(gx, gy));
+        if (sp ? spacerPaintVal === t0 : TILE_OF[activeTool] === t0) return;
+        const seen = new Uint8Array(COLS * ROWS), q = [[gx, gy]]; seen[idx(gx, gy)] = 1;
+        bulkRun(() => { while (q.length) { const [x, y] = q.pop(); paintCell(x, y); for (const [dx, dy] of DIRS4) { const nx = x + dx, ny = y + dy; if (!inBounds(nx, ny) || seen[idx(nx, ny)] || val(idx(nx, ny)) !== t0 || (sp && grid[idx(nx, ny)] === WALL)) continue; seen[idx(nx, ny)] = 1; q.push([nx, ny]); } } });
+      }
+      function rectFill(r) {
+        const x0 = Math.min(r.a[0], r.b[0]), x1 = Math.max(r.a[0], r.b[0]), y0 = Math.min(r.a[1], r.b[1]), y1 = Math.max(r.a[1], r.b[1]);
+        bulkRun(() => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) paintCell(x, y); });
+      }
+      function drawEditOverlay() {
+        if (mode !== 'edit' || !ed.rect) return;
+        const r = ed.rect, x0 = Math.min(r.a[0], r.b[0]), x1 = Math.max(r.a[0], r.b[0]), y0 = Math.min(r.a[1], r.b[1]), y1 = Math.max(r.a[1], r.b[1]);
+        ctx.save(); ctx.fillStyle = 'rgba(90,150,255,.25)'; ctx.strokeStyle = '#9bb8ff'; ctx.lineWidth = 2 / cam.z;
+        ctx.fillRect(x0 * TILE, y0 * TILE, (x1 - x0 + 1) * TILE, (y1 - y0 + 1) * TILE); ctx.strokeRect(x0 * TILE, y0 * TILE, (x1 - x0 + 1) * TILE, (y1 - y0 + 1) * TILE); ctx.restore();
+      }
+      canvas.addEventListener('contextmenu', e => { if (mode === 'edit') e.preventDefault(); });
+      canvas.addEventListener('wheel', evt => { if (mode !== 'edit') return; evt.preventDefault(); const [px, py] = canvasPt(evt.clientX, evt.clientY); zoomAt(px, py, ed.z * (evt.deltaY < 0 ? 1.15 : 1 / 1.15)); }, { passive: false });
       canvas.addEventListener('pointerdown', evt => {
         if (mode !== 'edit') return;
-        isPainting = true;
+        ptrs.set(evt.pointerId, { x: evt.clientX, y: evt.clientY });
+        try { canvas.setPointerCapture(evt.pointerId); } catch (_) {}
+        if (ptrs.size >= 2) { isPainting = false; ed.rect = null; const [a, b] = [...ptrs.values()]; gest = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: ed.z, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; return; }
+        if (evt.button === 1 || evt.button === 2 || ed.fill === 'pan') { gest = { pan: true, mx: evt.clientX, my: evt.clientY }; return; }
+        gest = null;
         const [gx, gy] = getCellFromPointer(evt);
         if (activeTool === 'spacer' && inBounds(gx, gy)) spacerPaintVal = spacer[idx(gx, gy)] ? 0 : 1;
+        if (ed.fill === 'bucket' && canFill()) { bucketFill(gx, gy); return; }
+        if (ed.fill === 'rect' && canFill()) { ed.rect = { a: [gx, gy], b: [gx, gy] }; return; }
+        isPainting = true;
         paintCell(gx, gy);
       });
       canvas.addEventListener('pointermove', evt => {
-        if (!isPainting || mode !== 'edit') return;
+        if (mode !== 'edit') return;
+        if (ptrs.has(evt.pointerId)) ptrs.set(evt.pointerId, { x: evt.clientX, y: evt.clientY });
+        const k = canvas.width / canvas.getBoundingClientRect().width;
+        if (ptrs.size >= 2 && gest && gest.d) {
+          const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+          const [px, py] = canvasPt(mx, my); zoomAt(px, py, gest.z * d / gest.d);
+          ed.x -= (mx - gest.mx) * k / ed.z; ed.y -= (my - gest.my) * k / ed.z; gest.mx = mx; gest.my = my; return;
+        }
+        if (gest && gest.pan) { ed.x -= (evt.clientX - gest.mx) * k / ed.z; ed.y -= (evt.clientY - gest.my) * k / ed.z; gest.mx = evt.clientX; gest.my = evt.clientY; return; }
+        if (ed.rect) { const [gx, gy] = getCellFromPointer(evt); ed.rect.b = [Math.max(0, Math.min(COLS - 1, gx)), Math.max(0, Math.min(ROWS - 1, gy))]; return; }
+        if (!isPainting) return;
         const [gx, gy] = getCellFromPointer(evt);
         paintCell(gx, gy);
       });
-      window.addEventListener('pointerup', () => { isPainting = false; });
+      const endPtr = evt => { ptrs.delete(evt.pointerId); if (ptrs.size < 2 && gest && gest.d) gest = null; if (!ptrs.size) { gest = null; if (ed.rect) { const r = ed.rect; ed.rect = null; rectFill(r); } } isPainting = false; };
+      window.addEventListener('pointerup', endPtr); window.addEventListener('pointercancel', endPtr);
+
+      // Side columns: tools on the left, actions + view controls on the right
+      {
+        const L = document.createElement('div'), R = document.createElement('div'); L.id = 'edSideL'; R.id = 'edSideR';
+        const mk = (txt, fn, parent, fill) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; if (fill) b.dataset.fill = fill; b.addEventListener('click', fn); parent.appendChild(b); return b; };
+        const sep = (t, p) => { const d = document.createElement('div'); d.className = 'edSep'; d.textContent = t; p.appendChild(d); };
+        sep('FILL', R);
+        ['brush', 'bucket', 'rect', 'pan'].forEach(f => mk({ brush: 'Brush', bucket: 'Bucket', rect: 'Rectangle', pan: 'Pan' }[f], () => { ed.fill = f; ed.rect = null; R.querySelectorAll('[data-fill]').forEach(b => b.classList.toggle('active', b.dataset.fill === f)); }, R, f));
+        R.querySelector('[data-fill=brush]').classList.add('active');
+        sep('ZOOM', R);
+        mk('+', () => zoomAt(canvas.width / 2, canvas.height / 2, ed.z * 1.4), R); mk('\u2212', () => zoomAt(canvas.width / 2, canvas.height / 2, ed.z / 1.4), R); mk('Fit', () => { ed.z = fitZ(); ed.x = 0; ed.y = 0; }, R);
+        sep('SIZE (new blank)', R);
+        // No confirm() here: it is blocked in sandboxed previews, which made these buttons do nothing. Tap twice instead.
+        [[40, 26], [80, 52]].forEach(([c, r]) => {
+          const label = c + '\u00D7' + r; let armed = null;
+          const btn = mk(label, () => {
+            if (!armed) {
+              btn.textContent = 'Tap again';
+              armed = setTimeout(() => { armed = null; btn.textContent = label; }, 3000);
+              setStatus(`Tap ${label} again to start a blank ${label} map. Unsaved changes are lost.`);
+              return;
+            }
+            clearTimeout(armed); armed = null; btn.textContent = label;
+            setWorld(c, r); buildDefaultMap(); setStatus(`New ${c}\u00D7${r} map. Pinch or scroll to zoom, use Pan to move around.`);
+          }, R);
+        });
+        sep('MAP', R);
+        for (const id of ['btnGenerate', 'btnAutoTest', 'btnExportMap', 'btnImportMap']) R.appendChild(document.getElementById(id));
+        R.appendChild(chkPaths.closest('label'));
+        sep('TOOLS', L);
+        palette.querySelectorAll(':scope > button[data-tool]').forEach(b => L.appendChild(b));
+        document.body.append(L, R);
+      }
+      palette.style.display = 'none';
 
       window.addEventListener('keydown', evt => {
         const k = evt.key.toLowerCase();
@@ -6665,7 +8261,7 @@
         const t = performance.now() / 1000;
         ctx.save();
         // soft room light
-        glowAt(WIDTH / 2, HEIGHT / 2, WIDTH * 0.55, '255,205,225', 0.07);
+        glowAt(WORLD_W / 2, WORLD_H / 2, WORLD_W * 0.55, '255,205,225', 0.07);
         for (let y = 0; y < ROWS; y++) {
           for (let x = 0; x < COLS; x++) {
             const tt = grid[idx(x, y)];
@@ -6834,6 +8430,12 @@
               ctx.fillRect(-p.r, -p.r * 0.5, p.r * 2, p.r); ctx.restore();
               break;
             }
+            case 'leaf': {
+              ctx.globalAlpha = 1 - k * k; ctx.fillStyle = p.color;
+              ctx.save(); ctx.translate(x, y); ctx.rotate(p.rot + age * p.spin); ctx.scale(1, 0.45 + 0.55 * Math.abs(Math.cos(age * p.flip)));
+              ctx.beginPath(); ctx.ellipse(0, 0, p.r * 1.5, p.r * 0.75, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+              break;
+            }
             case 'ghost': {
               ctx.globalAlpha = 0.26 * (1 - k); ctx.fillStyle = p.color;
               ctx.beginPath(); ctx.arc(x, y, p.r * (1 - k * 0.35), 0, Math.PI * 2); ctx.fill();
@@ -6917,6 +8519,9 @@
         ctx.save();
         for (const g of guards) {
           if (g.dead || !g.windingUp || g.melee) continue;
+          if (g.kind === 'sniper') { drawSniperLaser(g); continue; }
+          if (g.kind === 'grenade') continue;
+          if (g.kind === 'ricochet' && g.bounceAim) { drawBounceTelegraph(g); continue; }
           const t = g.bushTarget || player;
           if (!hasShotLineOfSight(g.x, g.y, t.x, t.y)) continue;
           const k = Math.min(1, Math.max(0, 1 - (g.windupTimer || 0) / (WINDUP_TIME * (g.aimMul || 1))));
@@ -6944,8 +8549,10 @@
         if (bench.active || mode === 'edit') return;
         scanFx();
         scanFx2();
+        scanFx3();
         ctx.save();
         if (camOn()) camApply(); // these effects live in world space, so they must follow the zoom camera
+        drawBushCanopy();
         drawAimLasers();
         drawBulletGlow();
         drawStunStars();
@@ -7091,7 +8698,7 @@
       // =========================================================================
       // Campaign
       // =========================================================================
-      const CAMPAIGN_SIZE = 30;
+      let CAMPAIGN_SIZE = 30;
       const CAMPAIGN_KEY = 'heistCampaignV1';
       const HAND_LEVELS = {
         "1": { "name": "Front Door", "rows": ["########################################","########################################","##........##############################","##........#####................#########","##........#####.b...........D..#########","##..P..........................#########","##........#####................#########","##........#####....##....##....#########","##........#####....##....##....#########","##........#####................##.....##","####..#########................##.....##","####..#########................##.....##","####..#########.......g.............X.##","####..#########................##.....##","##........#####................##.....##","##.b......#####................##.....##","##........#####....##....##....##.....##","##........#####....##....##....#########","##.............................#########","##........#####................#########","##...D....#####..D.............#########","##........#####..............b.#########","##........#####................#########","########################################","########################################","########################################"] },
@@ -7273,7 +8880,7 @@
       }
 
       const LEVEL_NAMES = ["Front Door", "Back Alley", "Loading Dock", "Night Market", "Glass House", "Rooftop Run", "Subway Tunnels", "Casino Floor", "Warehouse Nine", "Juggernaut's Yard", "Clock Tower", "Bank Lobby", "Greenhouse", "Observatory", "Crossfire Hall", "Museum Wing", "Harbor Docks", "Penthouse", "Server Farm", "Queen's Gallery", "Sewer Maze", "Jewelry Row", "Skybridge", "Wine Cellar", "The Gauntlet", "Armory", "Control Room", "Vault Corridor", "Last Elevator", "The Director's Vault"];
-      function levelNameEN(n) { return LEVEL_NAMES[n - 1] || ('Level ' + n); }
+      function levelNameEN(n) { return (customLevels && customLevels[n - 1] && customLevels[n - 1].name) || LEVEL_NAMES[n - 1] || ('Level ' + n); }
       function campaignLevelName(n) {
         return T(levelNameEN(n));
       }
@@ -7291,8 +8898,9 @@
       }
 
       function loadHandmadeLevel(def) {
+        setWorld(Math.max(40, ...def.rows.map(r => r.length)), Math.max(26, def.rows.length));
         const g = new Uint8Array(COLS * ROWS).fill(WALL);
-        const kinds = { e: 'elite', u: 'burst', s: 'shotgun', r: 'ricochet', m: 'melee', '1': 'boss1', '2': 'boss2', '3': 'boss3' };
+        const kinds = { e: 'elite', u: 'burst', s: 'shotgun', r: 'ricochet', m: 'melee', h: 'homing', n: 'sniper', t: 'grenade', '1': 'boss1', '2': 'boss2', '3': 'boss3' };
         guardStarts = [];
         pickupStarts = [];
         for (let y = 0; y < ROWS; y++) {
@@ -7305,6 +8913,7 @@
             else if (c === 'o') g[i] = HOLE;
             else if (c === 'b') g[i] = BUSH;
             else if (c === 'X') g[i] = EXIT;
+            else if (c === 'd') g[i] = DOOR;
             else g[i] = FLOOR;
             if (c === 'P') playerStart = { x, y };
             if (c === 'D') pickupStarts.push({ x, y });
@@ -7324,13 +8933,18 @@
       function loadRandomLevel(n) {
         const t = (n - 1) / (CAMPAIGN_SIZE - 1);
         const kindPool = n < 4 ? [] : n < 8 ? ['elite', 'burst'] : n < 13 ? ['elite', 'burst', 'shotgun'] : n < 19 ? ['elite', 'burst', 'shotgun', 'ricochet'] : ['elite', 'burst', 'shotgun', 'ricochet', 'melee'];
+        // newer guard types join the pool as the campaign goes on: homing from 15, grenade from 21, sniper from 25
+        if (n >= 15) kindPool.push('homing');
+        if (n >= 21) kindPool.push('grenade');
+        if (n >= 25) kindPool.push('sniper');
         const opts = {
           guards: 2 + Math.floor(t * 4.3),
           pickups: 3 + Math.floor(t * 3.2),
           specialChance: kindPool.length ? 0.2 + 0.45 * t : 0,
           kinds: kindPool,
           bigPickups: n >= 6 ? (n % 4 === 0 ? 2 : 1) : 0,
-          budget: MAX_GUARDS,
+          budget: 12,
+          // doors, standing guards and the big / clustered / L-T-plus rooms use the normal generator settings
           silent: true
         };
         if (n === 17) {
@@ -7409,7 +9023,8 @@
       }
 
       function loadCampaignLevel(n) {
-        if (HAND_LEVELS[n]) loadHandmadeLevel(HAND_LEVELS[n]);
+        if (customLevels && customLevels[n - 1]) loadHandmadeLevel(customLevels[n - 1]);
+        else if (HAND_LEVELS[n]) loadHandmadeLevel(HAND_LEVELS[n]);
         else loadRandomLevel(n);
         ensureCampaignSpawnBush();
         previewDirty = true;
@@ -7447,7 +9062,7 @@
         campaign.active = true;
         campaign.level = n;
         loadCampaignLevel(n);
-        autoPlay = !!campaign.auto && !!campaign.cleared[n]; // auto-play only replays missions you have already cleared
+        autoPlay = autoAllowed(n); // normal auto-play replays cleared missions; the code adds a fast option for any mission
         campaign.intro = campaignIntro(n);
         campaign.introT = 4.5;
         refreshCampaignUI();
@@ -7553,10 +9168,12 @@
         campaign.active = false;
         freePlay = true;
         freeMapNo++;
-        autoPlay = false;
+        autoPlay = codeOK && !!campaign.auto; // with the code, the campaign auto-play option also drives free play (normal speed)
         previewDirty = true;
-        generateSmartMap({ silent: true });
-        setStatus(`Random map #${freeMapNo}: collect every diamond, then reach the EXIT.`);
+        const f = 1 + Math.random(); // free play: anywhere from 40x26 up to 80x52
+        generateSmartMap({ silent: true, cols: Math.round(40 * f), rows: Math.round(26 * f) });
+        setStatus(`Random map #${freeMapNo} (${COLS}\u00D7${ROWS}): collect every diamond, then reach the EXIT.`);
+        if (autoPlay) resetRun();
       }
       mmFree.addEventListener('click', () => { closeMainMenu(); setMode('play'); newFreeMap(); });
       mmEdit.addEventListener('click', () => { if (!editUnlocked()) return; closeMainMenu(); setMode('edit'); });
@@ -7576,7 +9193,7 @@
 
       // Edit mode unlocks after clearing level 10 so the AI can be tested in the campaign first
       const EDIT_UNLOCK_LEVEL = 10;
-      function editUnlocked() { return !!campaign.cleared[EDIT_UNLOCK_LEVEL] || campaign.unlocked > EDIT_UNLOCK_LEVEL; }
+      function editUnlocked() { return codeOK || !!campaign.cleared[EDIT_UNLOCK_LEVEL] || campaign.unlocked > EDIT_UNLOCK_LEVEL; }
       function updateEditLock() {
         const ok = editUnlocked();
         btnEdit.disabled = !ok;
@@ -7604,7 +9221,7 @@
       }
       function tryUnlockAll() {
         if (inpCampCode.value.trim() === UNLOCK_CODE) {
-          campaign.unlocked = CAMPAIGN_SIZE; saveCampaignProgress(); refreshCampaignUI();
+          campaign.unlocked = CAMPAIGN_SIZE; codeOK = true; try { localStorage.setItem('heistCodeOK', '1'); } catch (e) {} saveCampaignProgress(); refreshCampaignUI(); refreshFast(); refreshMainMenu();
           inpCampCode.value = '';
           inpCampCode.style.borderColor = '#3da37d';
           flashBtn(btnCampUnlock, lang === 'vi' ? 'Đã mở khóa!' : 'Unlocked!', 1500);
@@ -7639,11 +9256,70 @@
         btnCampReset.textContent = lang === 'vi' ? `Bấm nhanh thêm ${left} lần` : `Click ${left} more time${left > 1 ? 's' : ''} quickly`;
         resetTimer = setTimeout(resetConfirmCancel, RESET_GAP_MS);
       });
+      const lblCampFast = document.getElementById('lblCampFast'), chkCampFast = document.getElementById('chkCampFast');
+      const autoAllowed = n => !!campaign.auto && (!!campaign.cleared[n] || (codeOK && campaign.fast));
+      function refreshFast() { lblCampFast.style.display = codeOK ? 'flex' : 'none'; const e = document.getElementById('campEdit'); if (e) e.style.display = codeOK ? 'flex' : 'none'; if (!codeOK) { campaign.fast = false; chkCampFast.checked = false; } }
       chkCampAuto.addEventListener('change', () => {
         campaign.auto = chkCampAuto.checked;
-        if (campaign.active && mode === 'play') { autoPlay = campaign.auto && !!campaign.cleared[campaign.level]; if (autoPlay) resetRun(); }
+        if (campaign.active && mode === 'play') { autoPlay = autoAllowed(campaign.level); if (autoPlay) resetRun(); }
+        else if (freePlay && mode === 'play') { autoPlay = codeOK && campaign.auto; resetRun(); }
       });
+      chkCampFast.addEventListener('change', () => { campaign.fast = chkCampFast.checked && codeOK; if (campaign.active && mode === 'play') { autoPlay = autoAllowed(campaign.level); resetRun(); } });
+      refreshFast();
+      // ---------------- Campaign editor (needs the code) ----------------
+      const CUSTOM_KEY = 'heistCustomCampV1', DEFAULT_BOSS = { 10: 'boss1', 20: 'boss2', 30: 'boss3' };
+      const KIND_CH = { elite: 'e', burst: 'u', shotgun: 's', ricochet: 'r', melee: 'm', homing: 'h', sniper: 'n', grenade: 't', boss1: '1', boss2: '2', boss3: '3' };
+      function stateRows() {
+        const r = [];
+        for (let y = 0; y < ROWS; y++) { const a = []; for (let x = 0; x < COLS; x++) a.push(MAP_TILE_CH[grid[idx(x, y)]] || '.'); r.push(a); }
+        for (const p of pickupStarts) r[p.y][p.x] = p.big ? 'B' : 'D';
+        for (const g of guardStarts) r[g.y][g.x] = KIND_CH[g.kind || (g.elite ? 'elite' : '')] || 'g';
+        r[playerStart.y][playerStart.x] = 'P';
+        return r.map(a => a.join(''));
+      }
+      function syncCustom(save = true) {
+        for (const k of Object.keys(BOSS_LEVELS)) delete BOSS_LEVELS[k];
+        if (customLevels) {
+          CAMPAIGN_SIZE = customLevels.length;
+          customLevels.forEach((l, i) => { const m = l.rows.join('').match(/[123]/); if (m) BOSS_LEVELS[i + 1] = 'boss' + m[0]; });
+        } else { CAMPAIGN_SIZE = 30; Object.assign(BOSS_LEVELS, DEFAULT_BOSS); }
+        campaign.unlocked = Math.max(1, Math.min(CAMPAIGN_SIZE, campaign.unlocked));
+        if (save) { try { if (customLevels) localStorage.setItem(CUSTOM_KEY, JSON.stringify(customLevels)); else localStorage.removeItem(CUSTOM_KEY); } catch (e) {} saveCampaignProgress(); }
+        refreshCampaignUI(); refreshMainMenu();
+      }
+      try { const raw = localStorage.getItem(CUSTOM_KEY); if (raw) { const d = JSON.parse(raw); if (Array.isArray(d) && d.length) { customLevels = d; syncCustom(false); } } } catch (e) {}
+      function withCampaign(fn) { // makes the campaign editable, keeping the editor map intact
+        const cur = stateRows(), wasEdit = mode === 'edit';
+        if (!customLevels) { const out = []; for (let n = 1; n <= CAMPAIGN_SIZE; n++) { loadCampaignLevel(n); out.push({ name: levelNameEN(n), rows: stateRows() }); } customLevels = out; }
+        if (wasEdit) loadHandmadeLevel({ rows: cur });
+        fn(cur); syncCustom();
+      }
+      const ce = document.createElement('div'); ce.id = 'campEdit'; ce.className = 'flex flex-wrap items-center justify-center gap-1.5 text-xs'; ce.style.display = 'none';
+      ce.innerHTML = '<span class="text-[#ffe3a0] font-semibold">Edit campaign:</span><input id="ceNum" type="number" min="1" value="1" class="w-14 px-1.5 py-1 rounded-md bg-[#0f1522] border border-[#34405c] text-[#e6ecff]"><input id="ceName" type="text" placeholder="Stage name" class="w-32 px-2 py-1 rounded-md bg-[#0f1522] border border-[#34405c] text-[#e6ecff]">';
+      const ceMsg = document.createElement('div'); ceMsg.className = 'w-full text-center text-[#9fb0cf]';
+      const ceBtn = (t, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.className = 'px-2.5 py-1 rounded-md text-xs bg-[#1e2638] border border-[#34405c] hover:bg-[#29344d]'; b.addEventListener('click', () => { try { fn(); } catch (e) { ceMsg.textContent = e.message; } }); ce.appendChild(b); };
+      const selN = () => { const n = parseInt(document.getElementById('ceNum').value, 10); if (!(n >= 1 && n <= CAMPAIGN_SIZE)) throw new Error('Stage number must be 1-' + CAMPAIGN_SIZE); return n; };
+      const nameIn = () => document.getElementById('ceName').value.trim();
+      ceBtn('Edit in editor', () => { const n = selN(); loadCampaignLevel(n); closeCampModal(); closeMainMenu(); setMode('edit'); ceMsg.textContent = ''; setStatus(`Editing stage ${n}. Reopen Campaign, pick the number and press "Replace" to save your changes.`); });
+      ceBtn('Rename', () => { const n = selN(), nm = nameIn(); if (!nm) throw new Error('Type a name first.'); withCampaign(() => { customLevels[n - 1].name = nm; }); ceMsg.textContent = `Stage ${n} renamed.`; });
+      ceBtn('Replace with editor map', () => { const n = selN(); withCampaign(cur => { customLevels[n - 1].rows = cur; if (nameIn()) customLevels[n - 1].name = nameIn(); }); ceMsg.textContent = `Stage ${n} replaced.`; });
+      ceBtn('Add stage (editor map)', () => withCampaign(cur => { customLevels.push({ name: nameIn() || 'Stage ' + (customLevels.length + 1), rows: cur }); ceMsg.textContent = `Added stage ${customLevels.length}.`; }));
+      ceBtn('Delete', () => { const n = selN(); if (CAMPAIGN_SIZE <= 1) throw new Error('Keep at least one stage.'); if (!confirm(`Delete stage ${n}?`)) return; withCampaign(() => { customLevels.splice(n - 1, 1); const c = {}; for (const k of Object.keys(campaign.cleared)) { const j = +k; if (j < n) c[j] = true; else if (j > n) c[j - 1] = true; } campaign.cleared = c; if (campaign.unlocked > n) campaign.unlocked--; campaign.active = false; }); ceMsg.textContent = `Stage ${n} deleted.`; });
+      ceBtn('Export campaign', () => withCampaign(() => { const t = JSON.stringify({ camp: 1, levels: customLevels }); copyText(t).then(ok => { if (ok) ceMsg.textContent = 'Campaign copied to the clipboard.'; else openMapIO('Export campaign', t, 'Copy the text below manually.', true); }); }));
+      ceBtn('Import campaign', async () => { let t = ''; try { t = await navigator.clipboard.readText(); } catch (_) {} mapIOMsg.style.color = '#9fb0cf'; if (t && /"camp"/.test(t) && tryImport(t)) return; openMapIO('Import campaign', t, 'Paste the campaign data here, then press Import.', !t); });
+      ceBtn('Revert to default', () => { if (!confirm('Delete your custom campaign and restore the original?')) return; customLevels = null; campaign.active = false; syncCustom(); ceMsg.textContent = 'Original campaign restored.'; });
+      ce.appendChild(ceMsg); campaignPanel.insertBefore(ce, campGrid);
+      function importCampaign(text) {
+        const d = JSON.parse(text);
+        if (!d || !Array.isArray(d.levels) || !d.levels.length || d.levels.length > 200) throw new Error('Bad campaign data.');
+        d.levels.forEach((l, i) => { if (!l || !Array.isArray(l.rows) || l.rows.length < 20 || l.rows.length > 80 || l.rows.some(r => typeof r !== 'string' || r.length !== l.rows[0].length || r.length < 20 || r.length > 120)) throw new Error(`Stage ${i + 1}: rows must be equal-width lines (20-120 wide, 20-80 tall).`); const j = l.rows.join(''); if (!j.includes('P') || !j.includes('X')) throw new Error(`Stage ${i + 1}: needs a player start (P) and an exit (X).`); });
+        customLevels = d.levels.map((l, i) => ({ name: String(l.name || 'Stage ' + (i + 1)).slice(0, 40), rows: l.rows.slice() }));
+        campaign.active = false; campaign.cleared = {}; campaign.unlocked = codeOK ? customLevels.length : 1;
+        syncCustom(); closeMapIO(); ceMsg.textContent = `Imported ${customLevels.length} stages.`; setStatus(`Campaign imported: ${customLevels.length} stages.`); return true;
+      }
+
       loadCampaignProgress();
+      refreshFast(); syncCustom(false);
       updateEditLock();
       refreshMainMenu();
       mainMenu.classList.add('open');
@@ -7810,11 +9486,12 @@
           ctx.clearRect(0, 0, WIDTH, HEIGHT);
           if (camOn()) { ctx.save(); camApply(); }
           draw();
+          drawEditOverlay();
           if (camOn()) ctx.restore();
           drawVignette();
           drawBossHud();
           drawGameHud();
-          if (camOn() && !bench.active && mode === 'play') drawMinimap();
+          if (camOn() && ((!bench.active && mode === 'play') || editFollowZoom())) drawMinimap();
           updateSideHud();
           document.body.classList.toggle('hud-on', mode === 'play' && !bench.active);
           drawAutoOverlay();
