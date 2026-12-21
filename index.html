@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0d111a" />
   <title>Stealth House</title>
-  <meta name="claude:search" content="Stealth Heist is a top-down stealth game. Sneak past patrolling guards, stab them from behind, grab every diamond and reach the green exit. Has a 30-mission campaign with boss fights, endless random-map free play and a map editor. Dark neon look with vision cones; works with keyboard or touch controls. Available in English and Vietnamese." />
+  <meta name="claude:search" content="Stealth Heist is a top-down stealth game. Sneak past patrolling guards, stab them from behind, grab every diamond and reach the green exit. Has a 50-mission campaign with boss fights, endless random-map free play and a map editor. Dark neon look with vision cones; works with keyboard or touch controls. Available in English and Vietnamese." />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <style>
     :root { color-scheme: dark; }
@@ -309,12 +309,12 @@
       </div>
       <button id="mmLang" class="mmBtn" type="button">Language: English</button>
       <div id="mmHow" class="mmHow">
-        <b>Goal:</b> grab every diamond, then reach the green EXIT. Boss levels (10, 20, 30) also lock the exit until the boss is down.<br>
+        <b>Goal:</b> grab every diamond, then reach the green EXIT. Mini-Bosses appear every 5 levels (5–45) and THE DIRECTOR awaits on Level 50 — all lock the exit until defeated.<br>
         <kbd>WASD</kbd> / arrows to move. Walk up <b>behind</b> a guard to stab and stun it. Hits from the front alert it.<br>
         <kbd>Q</kbd> decoy hologram &nbsp; <kbd>E</kbd> sound maker &nbsp; <kbd>R</kbd> restart &nbsp; <kbd>Esc</kbd> menu<br>
         Hide in bushes, avoid the vision cones, and watch the DETECTION meter.
       </div>
-      <div class="mmProg"><span id="mmProgText">Missions cleared 0 / 30</span></div>
+      <div class="mmProg"><span id="mmProgText">Missions cleared 0 / 50</span></div>
       <div class="mmBar"><i id="mmProgBar"></i></div>
     </div>
   </div>
@@ -555,7 +555,7 @@
         burst:    { color: '#ff6bb5', letter: 'U', speed: 1.0, stun: 1, sight: 7.4 },
         shotgun:  { color: '#ffe14d', letter: 'S', speed: 1.0,  stun: 1, sight: 7.0 },
         ricochet: { color: '#4cd964', letter: 'R', speed: 0.9,  stun: 1, sight: 15, fov: Math.PI / 10 },
-        melee:    { color: '#e5e7eb', letter: 'M', speed: 1.05, stun: 1, sight: 6, fov: FOV * 1.15 }
+        melee:    { color: '#e5e7eb', letter: 'M', speed: 0.75 * PLAYER_SPEED / ALERT_RUN_SPEED, stun: 1, sight: 6, fov: FOV * 1.15 }
       };
 
       const BOSS_SHIELD_TIME = 2.2;
@@ -567,7 +567,18 @@
       const HOMING_SPEED = 5.6, HOMING_TURN = 1.7, HOMING_LIFE = 4.2, HOMING_GRACE = 0.35, HOMING_SENSE = 9; // slower than a bullet, limited turn rate, only steers while it can see you
       const SNIPER_LOCK_TIME = 0.7, SNIPER_COOLDOWN = 2.8, SNIPER_HIT_R = 0.3, SNIPER_MAX_RANGE = 40;           // laser locks 0.5s before the shot
       const GRENADE_FLIGHT = 0.45, GRENADE_FUSE = 1.1, GRENADE_RADIUS = 1.9, GRENADE_COOLDOWN = 3.4, GRENADE_MAX = 11;
-      GUARD_KINDS.boss3 = { color: '#c77dff', letter: 'D', speed: 1.0,  stun: 0.45, sight: 14,  fov: Math.PI * 0.55, boss: true, hp: 6, rageHp: 3, title: 'THE DIRECTOR', radius: 0.75 };
+      GUARD_KINDS.boss3 = { color: '#c77dff', letter: 'D', speed: 1.0,  stun: 0.45, sight: 14,  fov: Math.PI * 0.55, boss: true, hp: 6, rageHp: 3, title: 'THE DIRECTOR', radius: 0.75, minionKind: null };
+
+      // 9 Campaign Mini-Bosses (every 5 levels: 5, 10, 15, 20, 25, 30, 35, 40, 45), each based on a standard enemy type
+      GUARD_KINDS.mb_guard    = { color: '#1ad6c8', letter: 'W', speed: 0.95, stun: 0.5, sight: 11, fov: FOV * 1.25,     boss: true, hp: 3, rageHp: 1, title: 'THE WARDEN',       radius: 0.52, minionKind: null,       baseKind: 'guard' };
+      GUARD_KINDS.mb_elite    = { color: '#ff9f1a', letter: 'E', speed: 1.28, stun: 0.4, sight: 11.5, fov: FOV * 1.1,    boss: true, hp: 3, rageHp: 1, title: 'STRIKER PRIME',    radius: 0.52, minionKind: 'elite',    baseKind: 'elite', notice: 0.35, aim: 0.42 };
+      GUARD_KINDS.mb_burst    = { color: '#ff6bb5', letter: 'U', speed: 1.0,  stun: 0.5, sight: 9.2, fov: FOV * 1.15,    boss: true, hp: 3, rageHp: 1, title: 'VOLLEY MASTER',    radius: 0.54, minionKind: 'burst',    baseKind: 'burst' };
+      GUARD_KINDS.mb_shotgun  = { color: '#ffe14d', letter: 'S', speed: 0.92, stun: 0.45, sight: 8.8, fov: FOV * 1.25,   boss: true, hp: 4, rageHp: 2, title: 'BREACHER KING',    radius: 0.56, minionKind: 'shotgun',  baseKind: 'shotgun' };
+      GUARD_KINDS.mb_ricochet = { color: '#4cd964', letter: 'R', speed: 0.95, stun: 0.45, sight: 15, fov: Math.PI / 8,   boss: true, hp: 4, rageHp: 2, title: 'PRISM PHANTOM',    radius: 0.55, minionKind: 'ricochet', baseKind: 'ricochet' };
+      GUARD_KINDS.mb_melee    = { color: '#e5e7eb', letter: 'M', speed: 1.15, stun: 0.45, sight: 8.5, fov: FOV * 1.35,   boss: true, hp: 4, rageHp: 2, title: 'IRON REAPER',      radius: 0.56, minionKind: 'melee',    baseKind: 'melee' };
+      GUARD_KINDS.mb_homing   = { color: '#4d8dff', letter: 'H', speed: 0.95, stun: 0.45, sight: 12.5, fov: FOV * 1.1,   boss: true, hp: 4, rageHp: 2, title: 'SEEKER LORD',      radius: 0.56, minionKind: 'homing',   baseKind: 'homing' };
+      GUARD_KINDS.mb_sniper   = { color: '#e8432e', letter: 'N', speed: 0.85, stun: 0.45, sight: 17, fov: Math.PI / 10,  boss: true, hp: 5, rageHp: 2, title: 'DEADEYE OVERLORD', radius: 0.56, minionKind: 'sniper',   baseKind: 'sniper', aim: 1.45 };
+      GUARD_KINDS.mb_grenade  = { color: '#c9a46a', letter: 'G', speed: 0.95, stun: 0.45, sight: 12, fov: FOV * 1.2,     boss: true, hp: 5, rageHp: 2, title: 'DEMOLITION BARON', radius: 0.58, minionKind: 'grenade',  baseKind: 'grenade' };
 
       // Nerfed shotgun from 5 pellets to 3 pellets per shot
       const SHOTGUN_PELLETS = 3;
@@ -819,7 +830,7 @@
         "Crushed by the Director's slam! Press R to try again.": 'B\u1ECB \u0111\u00F2n \u0111\u1EADp c\u1EE7a Gi\u00E1m \u0110\u1ED1c nghi\u1EC1n n\u00E1t! Nh\u1EA5n R \u0111\u1EC3 th\u1EED l\u1EA1i.',
         'Run over by The Director! Press R to try again.': 'B\u1ECB Gi\u00E1m \u0110\u1ED1c \u0111\u00E2m s\u1EA7m! Nh\u1EA5n R \u0111\u1EC3 th\u1EED l\u1EA1i.',
         'ALARM! The big pickup alerted every guard \u2014 they are heading to you!': 'B\u00C1O \u0110\u1ED8NG! Kim c\u01B0\u01A1ng l\u1EDBn \u0111\u00E3 b\u00E1o \u0111\u1ED9ng m\u1ECDi l\u00EDnh g\u00E1c \u2014 h\u1ECD \u0111ang lao t\u1EDBi ch\u1ED7 b\u1EA1n!',
-        'CAMPAIGN COMPLETE! You beat THE DIRECTOR and escaped the vault. Press R to replay level 30.': 'HO\u00C0N TH\u00C0NH CHI\u1EBEN D\u1ECACH! B\u1EA1n \u0111\u00E3 h\u1EA1 GI\u00C1M \u0110\u1ED0C v\u00E0 tho\u00E1t kh\u1ECFi kho b\u1EA1c. Nh\u1EA5n R \u0111\u1EC3 ch\u01A1i l\u1EA1i m\u00E0n 30.',
+        'CAMPAIGN COMPLETE! You beat THE DIRECTOR and escaped the vault. Press R to replay level 50.': 'HO\u00C0N TH\u00C0NH CHI\u1EBEN D\u1ECACH! B\u1EA1n \u0111\u00E3 h\u1EA1 GI\u00C1M \u0110\u1ED0C v\u00E0 tho\u00E1t kh\u1ECFi kho b\u1EA1c. Nh\u1EA5n R \u0111\u1EC3 ch\u01A1i l\u1EA1i m\u00E0n 30.',
         'Default map restored: an empty room with a single wall layer. Pick a tool to build.': '\u0110\u00E3 kh\u00F4i ph\u1EE5c b\u1EA3n \u0111\u1ED3 m\u1EB7c \u0111\u1ECBnh: m\u1ED9t c\u0103n ph\u00F2ng tr\u1ED1ng v\u1EDBi m\u1ED9t l\u1EDBp t\u01B0\u1EDDng. H\u00E3y ch\u1ECDn c\u00F4ng c\u1EE5 \u0111\u1EC3 x\u00E2y.',
         'ALARM! The big pickup alerted every guard.': 'B\u00C1O \u0110\u1ED8NG! Kim c\u01B0\u01A1ng l\u1EDBn \u0111\u00E3 b\u00E1o \u0111\u1ED9ng m\u1ECDi l\u00EDnh g\u00E1c.',
         'Guard winding up shot \u2014 move!': 'L\u00EDnh g\u00E1c \u0111ang ng\u1EAFm b\u1EAFn \u2014 di chuy\u1EC3n ngay!',
@@ -868,7 +879,6 @@
         [/^\[Q\] Decoy: (.+)$/, m => `[Q] M\u1ED3i nh\u1EED: ${m[1] === 'READY' ? 'S\u1EB4N S\u00C0NG' : m[1]}`],
         [/^\[E\] Sound Maker: (.+)$/, m => `[E] M\u00E1y ti\u1EBFng \u0111\u1ED9ng: ${m[1] === 'READY' ? 'S\u1EB4N S\u00C0NG' : m[1]}`]
       ];
-      Object.assign(VI, {'Guards are hauling the diamonds near the EXIT to the other side!': 'L\u00EDnh g\u00E1c \u0111ang khi\u00EAng kim c\u01B0\u01A1ng g\u1EA7n l\u1ED1i tho\u00E1t sang ph\u00EDa b\u00EAn kia!'});
       Object.assign(VI, {'Homing guard \u00D72': 'L\u00EDnh t\u00EAn l\u1EEDa d\u1EABn \u0111\u01B0\u1EDDng \u00D72', 'Sniper guard \u00D72': 'L\u00EDnh b\u1EAFn t\u1EC9a \u00D72', 'Grenade guard \u00D72': 'L\u00EDnh n\u00E9m l\u1EF1u \u0111\u1EA1n \u00D72', 'Door': 'C\u1EEDa'});
 
       function T(s) {
@@ -1090,13 +1100,6 @@
         clang() { // hit a guard from the front
           playTone({ freq: 520, endFreq: 430, duration: 0.18, type: 'square', gain: 0.05, lp: 1800 });
           playNoiseBurst(0.05, 0.08, 1500);
-        },
-        siren() { // long wailing siren: every guard is rushing the exit
-          for (let r = 0; r < 3; r++) {
-            playTone({ freq: 380, endFreq: 640, duration: 0.55, type: 'sawtooth', gain: 0.045, delay: r * 1.1, lp: 1400 });
-            playTone({ freq: 640, endFreq: 380, duration: 0.55, type: 'sawtooth', gain: 0.045, delay: r * 1.1 + 0.55, lp: 1400 });
-          }
-          playTone({ freq: 55, duration: 3.3, type: 'sine', gain: 0.08, attack: 0.2 });
         },
         click() { playTone({ freq: 420, endFreq: 360, duration: 0.05, type: 'triangle', gain: 0.05, lp: 1800 }); },
         start() { [262, 330, 392].forEach((f, i) => playTone({ freq: f, duration: 0.14, type: 'triangle', gain: 0.07, delay: i * 0.07, lp: 2000 })); }
@@ -1395,11 +1398,64 @@
       const BOSS_BEAT = { boss1: juggernautBeat, boss2: queenBeat, boss3: directorBeat };
       let bgmTheme = null;
 
+      // ---- Level editor music: slow, mellow lo-fi jazz chords with a soft beat and a wandering pentatonic melody ----
+      const ED_CHORDS = [
+        { bass: 65.41, notes: [261.63, 329.63, 392.00, 493.88] },  // Cmaj7
+        { bass: 55.00, notes: [220.00, 261.63, 329.63, 392.00] },  // Am7
+        { bass: 87.31, notes: [174.61, 220.00, 261.63, 329.63] },  // Fmaj7
+        { bass: 98.00, notes: [196.00, 246.94, 293.66, 349.23] },  // G7
+        { bass: 82.41, notes: [164.81, 196.00, 246.94, 293.66] },  // Em7
+        { bass: 55.00, notes: [220.00, 261.63, 329.63, 392.00] },  // Am7
+        { bass: 73.42, notes: [146.83, 174.61, 220.00, 261.63] },  // Dm7
+        { bass: 98.00, notes: [196.00, 246.94, 293.66, 349.23] }   // G7
+      ];
+      const ED_SCALE = [392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00]; // C major pentatonic (G A C D E G A)
+      let edNext = 0, edStep = 0, edMel = 3;
+      function tickEditorMusic(c) {
+        const step = 0.43; // ~70 bpm, eighth notes
+        const now = c.currentTime;
+        if (edNext < now) edNext = now + 0.05;
+        while (edNext < now + 0.4) {
+          const d = edNext - now;
+          const i = edStep % 64;
+          const ch = ED_CHORDS[i >> 3];
+          const k = i & 7;
+          // warm electric-piano chord, gently strummed, once per bar
+          if (k === 0) ch.notes.forEach((f, j) => {
+            playTone({ freq: f, duration: step * 7, type: 'sine', gain: 0.02, delay: d + j * 0.035, lp: 1400, attack: 0.05 });
+            playTone({ freq: f * 2.003, duration: step * 3, type: 'triangle', gain: 0.006, delay: d + j * 0.035, lp: 1800, attack: 0.02 });
+          });
+          // soft off-beat chord taps
+          if (k === 3 || k === 6) ch.notes.slice(1, 3).forEach(f => playTone({ freq: f, duration: step * 1.4, type: 'triangle', gain: 0.012, delay: d + 0.02, lp: 1300, attack: 0.02 }));
+          // round sine bass
+          if (k === 0) playTone({ freq: ch.bass, duration: step * 3.4, type: 'sine', gain: 0.07, delay: d, lp: 500 });
+          if (k === 5) playTone({ freq: ch.bass * 1.5, duration: step * 1.8, type: 'sine', gain: 0.035, delay: d, lp: 500 });
+          // muffled kick, dusty snare and swung hats
+          if (k === 0 || k === 5) playTone({ freq: 105, endFreq: 42, duration: 0.18, type: 'sine', gain: k === 0 ? 0.06 : 0.035, delay: d });
+          if (k === 4) playNoiseBurst(0.14, 0.03, 1500, d, 'bandpass');
+          if (k & 1) playNoiseBurst(0.03, 0.01, 7500, d + step * 0.13, 'highpass');
+          // wandering melody, sparse so it stays relaxed
+          if ((k & 1) === 0 && Math.random() < (k === 0 ? 0.55 : 0.38)) {
+            edMel = Math.max(0, Math.min(ED_SCALE.length - 1, edMel + [-2, -1, -1, 0, 1, 1, 2][Math.floor(Math.random() * 7)]));
+            const m = ED_SCALE[edMel];
+            playTone({ freq: m, duration: step * 3, type: 'sine', gain: 0.028, delay: d, attack: 0.03 });
+            playTone({ freq: m * 1.005, duration: step * 2.2, type: 'triangle', gain: 0.01, delay: d, lp: 2000, attack: 0.03 });
+          }
+          // faint vinyl crackle
+          if (Math.random() < 0.18) playNoiseBurst(0.012, 0.008, 5000, d + Math.random() * step, 'highpass');
+          edNext += step;
+          edStep++;
+        }
+      }
+
       function tickMissionMusic() {
         if (!soundEnabled) return;
         const c = ensureAudio();
         if (c && c.state === 'running' && !bench.active && (menuOpen || campModalOpen())) { bgmNext = 0; tickMenuMusic(c); return; } // main menu + level select share the menu theme
         menuNext = 0; menuStep = 0;
+        // level editor (not while auto-testing a run): chill background music
+        if (c && c.state === 'running' && !bench.active && mode === 'edit' && !simOn() && !document.hidden) { bgmNext = 0; tickEditorMusic(c); return; }
+        edNext = 0;
         if (!c || c.state !== 'running' || bench.active || !simOn() || gameState !== 'playing') { bgmNext = 0; return; }
         const alert = alertTimer > 0 || guards.some(g => !g.dead && g.state === 'chase');
         const boss = guards.some(g => g.boss && !g.dead);
@@ -2220,6 +2276,7 @@
         return { dist, prev };
       }
 
+      const astarScratch = { total: 0, stampGen: 0 };
       function findPathFast(g, tx, ty, force = false, fullSearch = false) {
         const sx = Math.floor(g.x);
         const sy = Math.floor(g.y);
@@ -2244,37 +2301,62 @@
         }
 
         const total = COLS * ROWS;
-        const gScore = new Float32Array(total);
-        gScore.fill(1e9);
-        const fScore = new Float32Array(total);
-        fScore.fill(1e9);
-        const cameFrom = new Int32Array(total);
-        cameFrom.fill(-1);
-        const closed = new Uint8Array(total);
-        const open = [startIdx];
+        // Scratch buffers are reused between searches (a per-search stamp marks which entries are valid)
+        // instead of allocating and filling four map-sized arrays on every call.
+        const S = astarScratch;
+        if (S.total !== total) {
+          S.total = total; S.stampGen = 0;
+          S.stamp = new Int32Array(total); S.g = new Float32Array(total); S.from = new Int32Array(total);
+          S.closed = new Int32Array(total);
+          S.heapN = new Int32Array(total * 4 + 16); S.heapF = new Float32Array(total * 4 + 16); S.heapH = new Float32Array(total * 4 + 16);
+        }
+        const gen = ++S.stampGen;
+        const stamp = S.stamp, gScore = S.g, cameFrom = S.from, closed = S.closed;
+        const heapN = S.heapN, heapF = S.heapF, heapH = S.heapH;
+        let heapSize = 0;
+        // binary min-heap on f, ties broken towards the lower heuristic (closer to the goal)
+        const heapPush = (n, f, hv) => {
+          let i = heapSize++;
+          while (i > 0) {
+            const par = (i - 1) >> 1;
+            if (heapF[par] < f || (heapF[par] === f && heapH[par] <= hv)) break;
+            heapN[i] = heapN[par]; heapF[i] = heapF[par]; heapH[i] = heapH[par];
+            i = par;
+          }
+          heapN[i] = n; heapF[i] = f; heapH[i] = hv;
+        };
+        const heapPop = () => {
+          const top = heapN[0];
+          heapSize--;
+          if (heapSize > 0) {
+            const n = heapN[heapSize], f = heapF[heapSize], hv = heapH[heapSize];
+            let i = 0;
+            for (;;) {
+              let c = 2 * i + 1;
+              if (c >= heapSize) break;
+              if (c + 1 < heapSize && (heapF[c + 1] < heapF[c] || (heapF[c + 1] === heapF[c] && heapH[c + 1] < heapH[c]))) c++;
+              if (f < heapF[c] || (f === heapF[c] && hv <= heapH[c])) break;
+              heapN[i] = heapN[c]; heapF[i] = heapF[c]; heapH[i] = heapH[c];
+              i = c;
+            }
+            heapN[i] = n; heapF[i] = f; heapH[i] = hv;
+          }
+          return top;
+        };
 
         const h = (x, y) => Math.abs(x - gx) + Math.abs(y - gy);
-        gScore[startIdx] = 0;
-        fScore[startIdx] = h(sx, sy);
+        stamp[startIdx] = gen; gScore[startIdx] = 0; cameFrom[startIdx] = -1;
+        heapPush(startIdx, h(sx, sy), h(sx, sy));
 
         let expanded = 0;
         let bestNode = startIdx;
         let bestH = h(sx, sy);
 
-        while (open.length > 0 && (fullSearch || expanded < MAX_PATH_NODES)) {
-          let bestPos = 0;
-          let current = open[0];
-          let currentF = fScore[current];
-          for (let i = 1; i < open.length; i++) {
-            const node = open[i];
-            if (fScore[node] < currentF) { currentF = fScore[node]; current = node; bestPos = i; }
-          }
-
+        while (heapSize > 0 && (fullSearch || expanded < MAX_PATH_NODES)) {
+          const current = heapPop();
+          if (closed[current] === gen) continue; // stale duplicate entry
           if (current === goalIdx) { bestNode = goalIdx; break; }
-
-          open[bestPos] = open[open.length - 1];
-          open.pop();
-          closed[current] = 1;
+          closed[current] = gen;
           expanded++;
 
           const cx = current % COLS;
@@ -2282,18 +2364,19 @@
           const ch = h(cx, cy);
           if (ch < bestH) { bestH = ch; bestNode = current; }
 
-          for (const [dx, dy] of DIRS4) {
-            const nx = cx + dx;
-            const ny = cy + dy;
+          const tentative = gScore[current] + 1;
+          for (let d = 0; d < 4; d++) {
+            const nx = cx + DIRS4[d][0];
+            const ny = cy + DIRS4[d][1];
             if (!isGuardWalkable(nx, ny)) continue;
             const nIdx = idx(nx, ny);
-            if (closed[nIdx]) continue;
-            const tentative = gScore[current] + 1;
-            if (tentative < gScore[nIdx]) {
+            if (closed[nIdx] === gen) continue;
+            if (stamp[nIdx] !== gen || tentative < gScore[nIdx]) {
+              stamp[nIdx] = gen;
               cameFrom[nIdx] = current;
               gScore[nIdx] = tentative;
-              fScore[nIdx] = tentative + h(nx, ny);
-              if (!open.includes(nIdx)) open.push(nIdx);
+              const nh = h(nx, ny);
+              heapPush(nIdx, tentative + nh, nh);
             }
           }
         }
@@ -2911,6 +2994,71 @@
         if (!bench.active) sfx.summon();
       }
 
+      // Universal Boss/Mini-Boss Shield Summon:
+      // When any Mini-Boss or Final Boss takes damage, it activates a pickup-locked shield
+      // and summons smaller minions of its represented enemy type that scatter across the map,
+      // place pickups randomly, and actively patrol around them (baiting/chasing the player if provoked,
+      // then returning to guard their pickup).
+      function pickRandomDeliverySpot(origin) {
+        for (let attempt = 0; attempt < 60; attempt++) {
+          const cx = 1 + Math.floor(Math.random() * (COLS - 2));
+          const cy = 1 + Math.floor(Math.random() * (ROWS - 2));
+          if (!isGuardWalkable(cx, cy) || !canPlayerOccupy(cx + 0.5, cy + 0.5, GUARD_RADIUS)) continue;
+          if (origin && Math.hypot(cx + 0.5 - origin.x, cy + 0.5 - origin.y) < 5) continue;
+          if (pickups.some(p => !p.collected && Math.hypot(p.x - cx, p.y - cy) < 2.2)) continue;
+          return { x: cx, y: cy };
+        }
+        const fallback = findNearestWalkable(
+          Math.max(1, Math.min(COLS - 2, Math.floor((origin ? origin.x : COLS / 2) + (Math.random() - 0.5) * 16))),
+          Math.max(1, Math.min(ROWS - 2, Math.floor((origin ? origin.y : ROWS / 2) + (Math.random() - 0.5) * 12)))
+        );
+        return fallback ? { x: fallback[0], y: fallback[1] } : { x: Math.floor(COLS / 2), y: Math.floor(ROWS / 2) };
+      }
+
+      // Universal Boss/Mini-Boss Shield Summon:
+      // Minions spawn right ON/NEAR the boss (no instant gem drops).
+      // Each minion carries 2 pickup deliveries: it moves to random point #1, drops pickup #1,
+      // then moves to random point #2, drops pickup #2, then actively patrols around it.
+      function summonShieldMinions(boss, count) {
+        const specials = ['elite', 'burst', 'shotgun', 'ricochet', 'melee', 'homing', 'sniper', 'grenade'];
+        const def = GUARD_KINDS[boss.kind] || {};
+        const base = Math.random() * Math.PI * 2;
+        for (let k = 0; k < count; k++) {
+          let sx = Math.floor(boss.x), sy = Math.floor(boss.y);
+          for (let attempt = 0; attempt < 16; attempt++) {
+            const ang = base + (k / Math.max(1, count)) * Math.PI * 2 + attempt * 0.45;
+            const rad = (boss.r || 0.5) + 0.4 + (attempt % 3) * 0.45;
+            const cx = Math.floor(boss.x + Math.cos(ang) * rad);
+            const cy = Math.floor(boss.y + Math.sin(ang) * rad);
+            if (!isGuardWalkable(cx, cy)) continue;
+            sx = cx; sy = cy; break;
+          }
+          let mk = def.minionKind;
+          if (boss.kind === 'boss3') {
+            mk = (Math.random() < 0.65) ? specials[Math.floor(Math.random() * specials.length)] : null;
+          }
+          const m = createGuard(mk ? { x: sx, y: sy, kind: mk } : { x: sx, y: sy }, guards.length + k);
+          m.boss = false;
+          m.miniBoss = false;
+          m.minion = true;
+          m.hp = 0; m.maxHp = 0;
+          m.r = GUARD_RADIUS;
+          m.spawnT = 0.65;
+          m.state = 'patrol';
+          m.dropCharges = 2; // each minion delivers & drops 2 pickups
+          m.deliveryTarget = pickRandomDeliverySpot(boss);
+          m.guardPost = null;
+          m.guardOrbitAng = Math.random() * Math.PI * 2;
+          m.chaseLostT = 0;
+          m.returningToPost = false;
+          m.path = findPathFast(m, m.deliveryTarget.x, m.deliveryTarget.y, true) || [];
+          m.facing = Math.atan2(m.deliveryTarget.y + 0.5 - m.y, m.deliveryTarget.x + 0.5 - m.x);
+          guards.push(m);
+          fx.push({ kind: 'summon', x: m.x, y: m.y, t: 0, dur: 0.65 });
+        }
+        if (!bench.active) sfx.summon();
+      }
+
       function updateDirector(g, dt) {
         const rage = g.hp <= g.rageHp;
         g.dCool = Math.max(0, g.dCool - dt);
@@ -3166,7 +3314,7 @@
       // If that doesn't clear the jam they ghost through each other as a last resort.
       const guardPairOverlap = new Map();
       const GOAL_FIELDS = ['state', 'alertT', 'target', 'path', 'repath', 'pathCacheKey', 'pathCacheTime', 'lastSeen', 'lastSeenTime', 'focus',
-        'sweeping', 'arrived', 'lookTimer', 'lookAngle', 'rushDone', 'rushStay', 'rushHold', 'rushSpot', 'rushIdx', 'rushWay', 'bushTarget', 'bushShotsLeft'];
+        'sweeping', 'arrived', 'lookTimer', 'lookAngle', 'bushTarget', 'bushShotsLeft'];
       function guardIntentDir(g) {
         let wx = null, wy = null;
         if (g.path && g.path.length) { wx = g.path[0][0] + 0.5; wy = g.path[0][1] + 0.5; }
@@ -3263,32 +3411,33 @@
           g.dead = true;
           g.stunTimer = 99999;
           g.shield = 0;
+          g.shieldLocked = false;
           g.dAtk = null;
           g.dQueue = [];
-          if (g.kind === 'boss1' || g.kind === 'boss2' || g.kind === 'boss3') {
-            for (const o of guards) {
-              if (o.minion && !o.dead) {
-                o.dead = true;
-                fx.push({ kind: 'poof', x: o.x, y: o.y, t: 0, dur: 0.4 });
-              }
+          for (const o of guards) {
+            if (o.minion && !o.dead) {
+              o.dead = true;
+              fx.push({ kind: 'poof', x: o.x, y: o.y, t: 0, dur: 0.4 });
             }
-            bullets = [];
           }
+          bullets = [];
           if (!bench.active) sfx.win();
           return;
         }
         g.stunTimer = g.stunMax || STUN_DURATION;
-        g.shield = g.stunTimer + BOSS_SHIELD_TIME;
+        g.shield = 9999;
+        g.shieldLocked = true;
         g.recover = 0;
         g.shotCooldown = Math.max(g.shotCooldown || 0, 0.8);
+        const summonCount = g.kind === 'boss3'
+          ? Math.min(5, Math.max(2, g.maxHp - g.hp))
+          : Math.min(4, Math.max(2, g.maxHp - g.hp + 1));
         if (g.kind === 'boss3') {
           g.dAtk = null;
           g.dQueue = [];
           g.dashing = false;
-          summonDirectorGuards(g, g.maxHp - g.hp);
-        } else if (g.kind === 'boss1' || g.kind === 'boss2') {
-          summonMiniBosses(g, g.maxHp - g.hp);
         }
+        summonShieldMinions(g, summonCount);
         if (g.kind === 'boss3' && !g.enraged && g.hp <= g.rageHp) {
           g.enraged = true;
           g.speedMul *= 1.2;
@@ -3309,18 +3458,9 @@
       }
 
       function bossStunMessage(g) {
-        if (!g.dead && (g.kind === 'boss1' || g.kind === 'boss2')) {
-          const n = g.maxHp - g.hp;
-          return g.kind === 'boss2'
-            ? `Backstab! ${GUARD_KINDS[g.kind].title} ${g.hp}/${g.maxHp} HP left - it called in ${n} ricochet guard${n === 1 ? '' : 's'}! Each dies to one stab.`
-            : `Backstab! ${GUARD_KINDS[g.kind].title} ${g.hp}/${g.maxHp} HP left - it called in ${n} mini ${n === 1 ? 'copy' : 'copies'}! Each dies to one stab.`;
-        }
         if (g.dead) return `${GUARD_KINDS[g.kind].title} DEFEATED!${exitOpen() ? ' EXIT unlocked!' : ' Collect the remaining diamonds.'}`;
-        if (g.kind === 'boss3') {
-          const n = g.maxHp - g.hp;
-          return `Backstab! THE DIRECTOR ${g.hp}/${g.maxHp} HP left - he called in ${n} guard${n === 1 ? '' : 's'}! Each dies to one stab.`;
-        }
-        return `Backstab! ${GUARD_KINDS[g.kind].title} ${g.hp}/${g.maxHp} HP left - armor is up, wait for it to drop.`;
+        const n = Math.max(0, totalDiamonds - collectedDiamonds);
+        return `Backstab! ${GUARD_KINDS[g.kind].title} ${g.hp}/${g.maxHp} HP left - SHIELD UP! Minions are carrying 2 pickups each to random spots — collect ALL pickups to break the shield!`;
       }
 
       function isBehindGuard(g) {
@@ -3720,15 +3860,6 @@
         let bestIdx = -1;
         let bestScore = -1;
         const step = (sit || alertSearch) ? 1 : 2;
-        // After the exit blockade every guard hunts the part of the level beyond its own way, so together they cover every route.
-        // If a guard is down, the region it was covering becomes fair game for the rest.
-        let regMul = null;
-        if (exitRush && g.huntWay != null && g.alertT <= 0 && exitWays.region) {
-          const covered = new Set();
-          for (const o of guards) if (o !== g && !o.dead && o.huntWay != null) covered.add(o.huntWay);
-          regMul = j => j === g.huntWay ? 1.6 : (j < 0 ? 0.5 : (covered.has(j) ? 0.12 : 0.9));
-        }
-
         for (let y = 1; y < ROWS - 1; y += step) {
           for (let x = 1; x < COLS - 1; x += step) {
             if (!isBotWalkable(x, y)) continue;
@@ -3739,7 +3870,6 @@
             const manhattan = Math.abs(x - sx) + Math.abs(y - sy) + 2;
             if (manhattan < (sit ? 3 : (alertSearch ? 4 : 7))) continue; // chasing guards may check hiding spots right next to them
             let score = prob / manhattan;
-            if (regMul) score *= regMul(exitWays.region[i]);
             if (alertSearch) { // don't turn around to search behind the direction the guard is already facing
               const bx = x + 0.5 - g.x, by = y + 0.5 - g.y;
               const bl = Math.hypot(bx, by);
@@ -4367,176 +4497,6 @@
         if (!bench.active) sfx.shot();
       }
 
-      const GUARDS_CAMP_EXIT = true; // guards close in on the EXIT once every diamond is collected...
-      const EXIT_STAY_TIME = 9;      // ...but each one only holds its route this long (+ a little per-guard variation), then fans out to hunt
-      let exitRush = null; // set while every diamond is collected: guards close in on the EXIT
-
-      let exitPosts = [];
-      function computeExitPosts(ex, ey) {
-        // Walkable cells 3-8 steps from the exit (walking distance), preferably with a clear view of it
-        const dist = new Int16Array(COLS * ROWS).fill(-1);
-        const q = [[ex, ey]];
-        dist[idx(ex, ey)] = 0;
-        const withLos = [], any = [];
-        for (let h = 0; h < q.length; h++) {
-          const [x, y] = q[h];
-          const d = dist[idx(x, y)];
-          if (d >= 3 && canPlayerOccupy(x + 0.5, y + 0.5, GUARD_RADIUS) && isGuardWalkable(x, y)) {
-            any.push([x, y]);
-            if (hasLineOfSight(x + 0.5, y + 0.5, ex + 0.5, ey + 0.5)) withLos.push([x, y]);
-          }
-          if (d >= 8) continue;
-          for (const [dx, dy] of DIRS4) {
-            const nx = x + dx, ny = y + dy;
-            if (!inBounds(nx, ny) || dist[idx(nx, ny)] >= 0 || !isBotWalkable(nx, ny)) continue;
-            dist[idx(nx, ny)] = d + 1;
-            q.push([nx, ny]);
-          }
-        }
-        return withLos.length >= 3 ? withLos : any;
-      }
-      // ---- Exit blockade ----
-      // Every way into the exit is found by flood-filling outward from it. Any path from the rest of the level to the exit
-      // must cross each distance ring, so the "outward-leading" cells of one ring, grouped into connected pieces, ARE the
-      // separate ways in (a door, a corridor, a wide opening...). Guards are spread over those ways, wider ones get more guards,
-      // and each guard stands in its way facing outward, sweeping across it.
-      const EXIT_WAY_MIN_R = 4, EXIT_WAY_MAX_R = 10;
-      let exitWays = [];
-      function computeExitWays(ex, ey, nGuards) {
-        const dist = new Int16Array(COLS * ROWS).fill(-1);
-        const q = [idx(ex, ey)];
-        dist[q[0]] = 0;
-        for (let h = 0; h < q.length; h++) {
-          const i = q[h], x = i % COLS, y = (i / COLS) | 0, d = dist[i];
-          if (d > EXIT_WAY_MAX_R) continue;
-          for (const [dx, dy] of DIRS4) {
-            const nx = x + dx, ny = y + dy;
-            if (!inBounds(nx, ny) || dist[idx(nx, ny)] >= 0 || !isBotWalkable(nx, ny)) continue;
-            dist[idx(nx, ny)] = d + 1;
-            q.push(idx(nx, ny));
-          }
-        }
-        const ringAt = r => {
-          const cand = [];
-          for (let i = 0; i < dist.length; i++) {
-            if (dist[i] !== r) continue;
-            const x = i % COLS, y = (i / COLS) | 0;
-            for (const [dx, dy] of DIRS4) {
-              const nx = x + dx, ny = y + dy;
-              if (inBounds(nx, ny) && dist[idx(nx, ny)] === r + 1) { cand.push(i); break; }
-            }
-          }
-          const inCand = new Set(cand), seen = new Set(), comps = [];
-          for (const st of cand) {
-            if (seen.has(st)) continue;
-            const comp = [st]; seen.add(st);
-            for (let h = 0; h < comp.length; h++) {
-              const x = comp[h] % COLS, y = (comp[h] / COLS) | 0;
-              for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-                if (!dx && !dy) continue;
-                const nx = x + dx, ny = y + dy;
-                if (!inBounds(nx, ny)) continue;
-                const ni = idx(nx, ny);
-                if (inCand.has(ni) && !seen.has(ni)) { seen.add(ni); comp.push(ni); }
-              }
-            }
-            comps.push(comp);
-          }
-          return comps;
-        };
-        // pick the ring that splits the approaches into the most separate ways we can still cover with the guards we have
-        const cap = Math.max(1, nGuards);
-        let best = null;
-        for (let r = EXIT_WAY_MIN_R; r <= EXIT_WAY_MAX_R; r++) {
-          const comps = ringAt(r);
-          if (!comps.length) continue;
-          const c = comps.length, fits = c <= cap;
-          if (!best || (fits && !best.fits) || (fits && best.fits && c > best.c) || (!fits && !best.fits && c < best.c)) best = { r, comps, c, fits };
-        }
-        if (!best) return [];
-        return best.comps.map(comp => {
-          let sx = 0, sy = 0, ox = 0, oy = 0;
-          const cells = comp.map(i => [i % COLS, (i / COLS) | 0]);
-          for (const [x, y] of cells) {
-            sx += x; sy += y;
-            for (const [dx, dy] of DIRS4) {
-              const nx = x + dx, ny = y + dy;
-              if (inBounds(nx, ny) && dist[idx(nx, ny)] === best.r + 1) { ox += dx; oy += dy; }
-            }
-          }
-          const cx = sx / cells.length + 0.5, cy = sy / cells.length + 0.5;
-          let posts = cells.filter(([x, y]) => canPlayerOccupy(x + 0.5, y + 0.5, GUARD_RADIUS) && isGuardWalkable(x, y));
-          if (!posts.length) posts = cells.filter(([x, y]) => isGuardWalkable(x, y));
-          return { cells, posts, cx, cy, need: Math.max(1, Math.min(3, Math.ceil(cells.length / 7))),
-            angle: (ox || oy) ? Math.atan2(oy, ox) : Math.atan2(cy - ey - 0.5, cx - ex - 0.5) }; // outward = away from the exit
-        }).filter(w => w.posts.length);
-        // Hunting regions: every walkable tile outside the ring belongs to the way it is nearest to (multi-source flood fill),
-        // so after the blockade each guard sweeps the part of the level that lies beyond its own way.
-        const region = new Int8Array(COLS * ROWS).fill(-1);
-        const rq = [];
-        ways.forEach((w, wi) => { for (const [x, y] of w.cells) { const i = idx(x, y); region[i] = wi; rq.push(i); } });
-        for (let h = 0; h < rq.length; h++) {
-          const i = rq[h], x = i % COLS, y = (i / COLS) | 0;
-          for (const [dx, dy] of DIRS4) {
-            const nx = x + dx, ny = y + dy;
-            if (!inBounds(nx, ny)) continue;
-            const ni = idx(nx, ny);
-            if (region[ni] >= 0 || !isBotWalkable(nx, ny)) continue;
-            if (dist[ni] >= 0 && dist[ni] <= best.r) continue; // behind the ring: the exit area itself
-            region[ni] = region[i];
-            rq.push(ni);
-          }
-        }
-        ways.region = region;
-        return ways;
-      }
-      const exitWayCount = i => guards.reduce((n, o) => n + (!o.dead && o.rushWay === i ? 1 : 0), 0);
-      // the way a guard should block: the one with the fewest guards per guard needed (nearest wins ties)
-      function exitWayFor(g) {
-        if (g.rushWay != null && exitWays[g.rushWay]) return exitWays[g.rushWay];
-        let bi = -1, bs = Infinity;
-        for (let i = 0; i < exitWays.length; i++) {
-          if (g.rushBadWay === i && exitWays.length > 1) continue; // couldn't reach that one: try another
-          const w = exitWays[i];
-          let n = 0;
-          for (const o of guards) if (o !== g && !o.dead && o.rushWay === i) n++;
-          const score = n / w.need + Math.hypot(w.cx - g.x, w.cy - g.y) * 0.002;
-          if (score < bs) { bs = score; bi = i; }
-        }
-        g.rushWay = bi >= 0 ? bi : null;
-        g.rushSpot = null;
-        return bi >= 0 ? exitWays[bi] : null;
-      }
-      // a guard standing in an over-staffed way while another way has nobody (e.g. its guard was stabbed) moves over
-      function exitWayNeedsMe(g) {
-        const mine = g.rushWay;
-        if (mine == null || exitWays.length < 2 || exitWayCount(mine) <= exitWays[mine].need) return false;
-        for (let i = 0; i < exitWays.length; i++) if (i !== mine && exitWayCount(i) === 0) return true;
-        return false;
-      }
-      function exitPostFor(g) {
-        if (exitWays.length) {
-          const w = exitWayFor(g);
-          if (w) {
-            if (!g.rushSpot) { // spread guards of the same way along it: far from its mates, near the middle of the way
-              const mates = guards.filter(o => o !== g && !o.dead && o.rushWay === g.rushWay && o.rushSpot).map(o => o.rushSpot);
-              let best = null, bs = -Infinity;
-              for (const c of w.posts) {
-                let m = Infinity;
-                for (const o of mates) m = Math.min(m, Math.hypot(c[0] - o[0], c[1] - o[1]));
-                const sc = (mates.length ? Math.min(m, 6) : 0) - Math.hypot(c[0] + 0.5 - w.cx, c[1] + 0.5 - w.cy) * 0.15 - Math.hypot(c[0] + 0.5 - g.x, c[1] + 0.5 - g.y) * 0.01;
-                if (sc > bs) { bs = sc; best = c; }
-              }
-              g.rushSpot = best;
-            }
-            return g.rushSpot;
-          }
-        }
-        if (!exitPosts.length) return null;
-        if (!g.rushSpot) g.rushSpot = exitPosts[(((g.seed || 1) * 5) + (g.rushIdx || 0) * 3) % exitPosts.length];
-        return g.rushSpot;
-      }
-
       function updateTeamTactics(dt = 0.016) {
         const playerInBush = isPlayerInBush();
         const pGx = Math.floor(player.x);
@@ -4654,74 +4614,11 @@
       }
 
 
-      // =========================================================================
-      // Gem hauling: at 75% collected, guards carry the gems that are close to the exit to the far side of it
-      // =========================================================================
-      var gemHeistDone = false;
-      const GEM_HEIST_FRACTION = 0.75;
-      const GEM_HEIST_RADIUS = 25; // tiles from the exit
-      function updateGemHeist() {
-        // release gems whose carrier died / dropped them
-        for (const q of pickups) {
-          if (q.carriedBy && (q.carriedBy.dead || !q.carriedBy.carry || q.carriedBy.carry.p !== q)) {
-            const c = q.carriedBy; q.carriedBy = null;
-            const cx = Math.floor(c.x), cy = Math.floor(c.y);
-            if (isGuardWalkable(cx, cy)) { q.x = cx; q.y = cy; }
-          }
-        }
-        if (gemHeistDone || totalDiamonds <= 0 || collectedDiamonds < totalDiamonds * GEM_HEIST_FRACTION || collectedDiamonds >= totalDiamonds) return;
-        gemHeistDone = true;
-        let ex = -1, ey = -1;
-        for (let i = 0; i < grid.length; i++) if (grid[i] === EXIT) { ex = i % COLS; ey = (i / COLS) | 0; break; }
-        if (ex < 0) return;
-        const free = guards.filter(g => !g.dead && !g.boss && !g.miniBoss && !g.minion && g.kind !== 'boss3' && !g.carry && !(g.spawnT > 0) && (g.stunTimer || 0) <= 0 && g.state !== 'chase' && !g.sees);
-        let sent = 0;
-        for (const q of pickups) {
-          if (q.collected || q.carriedBy) continue;
-          if (Math.hypot(q.x - ex, q.y - ey) > GEM_HEIST_RADIUS) continue;
-          let best = null, bd = 1e9;
-          for (const g of free) { const d = Math.hypot(g.x - q.x - 0.5, g.y - q.y - 0.5); if (d < bd) { bd = d; best = g; } }
-          if (!best) break;
-          free.splice(free.indexOf(best), 1);
-          // far side of the exit: mirror the gem through the exit tile
-          const dest = findNearestWalkable(Math.max(1, Math.min(COLS - 2, 2 * ex - Math.floor(q.x))), Math.max(1, Math.min(ROWS - 2, 2 * ey - Math.floor(q.y))));
-          if (!dest) continue;
-          best.carry = { p: q, stage: 'fetch', dest, repath: 0 };
-          sent++;
-        }
-        if (sent) setStatus('Guards are hauling the diamonds near the EXIT to the other side!');
-      }
-      // Runs at the top of updateGuard. Returns true while the guard is busy hauling (it skips its normal AI).
-      function carryTick(g, dt) {
-        const c = g.carry, q = c.p;
-        if (g.state === 'chase' || g.sees || (g.stunTimer || 0) > 0 || q.collected) { g.carry = null; return false; } // drop it and fight / flee
-        const tx = c.stage === 'fetch' ? Math.floor(q.x) : c.dest[0];
-        const ty = c.stage === 'fetch' ? Math.floor(q.y) : c.dest[1];
-        const d = Math.hypot(tx + 0.5 - g.x, ty + 0.5 - g.y);
-        if (d < 0.8) {
-          if (c.stage === 'fetch') { c.stage = 'carry'; q.carriedBy = g; c.path = null; return true; }
-          q.carriedBy = null; q.x = tx; q.y = ty; g.carry = null; g.state = 'search'; g.path = []; g.target = null; g.arrived = false;
-          return true;
-        }
-        g.state = 'search'; g.sweeping = false; g.lookTimer = 0;
-        c.repath -= dt;
-        if (!g.path.length || c.repath <= 0) {
-          c.repath = 0.5;
-          g.target = [tx, ty];
-          g.path = findPathFast(g, tx, ty, true);
-          if (!g.path.length) { g.carry = null; return false; }
-        }
-        steerGuardHumanLike(g, ALERT_SPEED * 0.9 * (g.speedMul || 1), dt, tx + 0.5, ty + 0.5, false);
-        if (c.stage === 'carry') { q.x = g.x - 0.5; q.y = g.y - 0.5; }
-        return true;
-      }
-
       function updateGuard(g, dt) {
         if (g.dead) return;
         if (g.facing > Math.PI || g.facing < -Math.PI) g.facing = Math.atan2(Math.sin(g.facing), Math.cos(g.facing));
         if (g.kind === 'boss3') { updateDirector(g, dt); return; }
         if (g.spawnT > 0) { g.spawnT -= dt; g.vx = 0; g.vy = 0; return; }
-        if (g.carry && carryTick(g, dt)) return;
         if (g.lureT > 0) g.lureT -= dt; // lured by a sound maker: Guard Spacer zone is ignored until it wears off
         if (!g.windingUp) { g.snipeLocked = false; g.bounceAim = null; g.snipeAim = null; }
 
@@ -4959,11 +4856,11 @@
 
             g.path = [];
             if (g.melee) {
-              // Melee chases at the same speed as the player, but stops to wind up each slash
+              // Melee chases at 0.75x the player's speed, and stops to wind up each slash
               if (g.slashT > 0 || g.slashRecover > 0) {
                 g.vx = 0; g.vy = 0;
                 if (g.slashT > 0) g.facing = Math.atan2(player.y - g.y, player.x - g.x);
-              } else steerGuardHumanLike(g, PLAYER_SPEED, dt, player.x, player.y, false);
+              } else steerGuardHumanLike(g, PLAYER_SPEED * 0.75, dt, player.x, player.y, false);
             } else if (!g.boss) {
               // Regular guards stay on the player: close in to their firing range, then hold ground and keep aiming.
               // They no longer back away / orbit, which made them drift out of sight and lose the player.
@@ -5034,41 +4931,6 @@
             steerGuardHumanLike(g, speed, dt, goal.x, goal.y, false);
           }
           return;
-        }
-
-        if (exitRush && !g.rushDone && !(g.rushFailT > simTime)) {
-          const post = exitPostFor(g);
-          if (post) {
-            const d = Math.hypot(post[0] + 0.5 - g.x, post[1] + 0.5 - g.y);
-            if (d > 1.3) {
-              g.state = 'search'; g.lookTimer = 0; g.sweeping = false; g.target = post; g.rushHold = 0;
-              g.repath -= dt;
-              if (!g.path.length || g.repath <= 0) {
-                g.repath = 0.5;
-                g.path = findPathFast(g, post[0], post[1], true);
-                if (!g.path.length) { g.rushFailT = simTime + 3; g.rushSpot = null; g.rushIdx = (g.rushIdx || 0) + 1; g.rushBadWay = g.rushWay; g.rushWay = null; return; } // unreachable: pick another post / resume normal AI
-              }
-              steerGuardHumanLike(g, ALERT_SPEED * 1.2 * (g.speedMul || 1), dt, post[0] + 0.5, post[1] + 0.5, false);
-              return;
-            }
-            // at the post: scan, then move to another post every few seconds so guards keep patrolling the exit area
-            g.rushStay = (g.rushStay || 0) + dt;
-            if (g.rushStay > EXIT_STAY_TIME + ((g.seed || 1) % 4) * 1.5) { g.rushDone = true; g.huntWay = g.rushWay; g.rushWay = null; g.rushHold = 0; g.rushSpot = null; g.path = []; g.arrived = false; g.lookTimer = 0; return; }
-            g.rushHold = (g.rushHold || 0) + dt;
-            const holdWay = g.rushWay != null ? exitWays[g.rushWay] : null;
-            if (holdWay) { // block this way: stand firm, face outward, slowly sweep across it
-              if (g.rushHold > 3) { g.rushHold = 0; if (exitWayNeedsMe(g)) { g.rushWay = null; g.rushSpot = null; g.path = []; return; } }
-              g.vx *= Math.exp(-10 * dt); g.vy *= Math.exp(-10 * dt);
-              g.path = []; g.target = null; g.state = 'search';
-              let pd = angDelta(g.facing, holdWay.angle + Math.sin(simTime * 0.8 + (g.seed || 0)) * 0.55);
-              const pStep = MAX_GUARD_TURN_RATE * 0.6 * dt;
-              if (Math.abs(pd) > pStep) pd = Math.sign(pd) * pStep;
-              g.facing += pd;
-              return;
-            }
-            if (g.rushHold > 5) { g.rushHold = 0; g.rushIdx = (g.rushIdx || 0) + 1; g.rushSpot = null; g.path = []; }
-            else if (g.lookTimer <= 0) startLook(g);
-          }
         }
 
         if (g.lookTimer > 0) {
@@ -5568,7 +5430,8 @@
           }
         }
 
-        if (risk < 0.5 && inBush && !seen && hereD < 24 && (hunted || nearestGuard < 9.5)) {
+        const running = (ap.runUntil || 0) > simTime;
+        if (!running && risk < 0.5 && inBush && !seen && hereD < 24 && (hunted || nearestGuard < 9.5) && !apCellWatched(player.x, player.y)) {
           ap.hide = idx(sx, sy);
           ap.path = [];
           ap.action = 'hiding in bush';
@@ -5577,7 +5440,7 @@
         }
 
         const beingAimedAt = guards.some(g => !g.dead && (g.stunTimer || 0) <= 0 && (g.windingUp || g.bushTarget));
-        if (risk < 0.5 && inBush && beingAimedAt && hereD < 45) {
+        if (!running && risk < 0.5 && inBush && beingAimedAt && hereD < 45 && !apCellWatched(player.x, player.y)) {
           ap.hide = idx(sx, sy);
           ap.path = [];
           ap.action = 'staying in bush (aimed)';
@@ -5599,7 +5462,7 @@
             if (towardUs || nextCellClose) { ambush = true; break; }
           }
           ap.ambushWait = ambush ? (ap.ambushWait || 0) + 0.12 : 0;
-          if (ambush && ap.ambushWait < 7.0 && risk < 0.3) { ap.action = 'ambushing at corner'; ap.path = []; return; }
+          if (!running && ambush && ap.ambushWait < 7.0 && risk < 0.3) { ap.action = 'ambushing at corner'; ap.path = []; return; }
         }
 
         let worthIt = false;
@@ -5665,7 +5528,8 @@
           const pdist = apBfsSteps([[sx, sy]]);
           const gdist = apBfsSteps(guards.filter(g => !g.dead).map(g => [Math.floor(g.x), Math.floor(g.y)]));
           const validHide = (i) => i >= 0 && i !== idx(sx, sy) && !ap.blacklist.has(i) && isFinite(res.cost[i]) && danger[i] < 6.5 &&
-            (gdist[i] < 0 || gdist[i] > pdist[i] * 1.05 + 0.8);
+            (gdist[i] < 0 || gdist[i] > pdist[i] * 1.05 + 0.8) &&
+            !(grid[i] === BUSH && apCellWatched((i % COLS) + 0.5, Math.floor(i / COLS) + 0.5));
           if (validHide(ap.hide) && !(grid[ap.hide] === BUSH && searchThreatAt(ap.hide % COLS, Math.floor(ap.hide / COLS)) > 14)) {
             target = ap.hide;
           } else {
@@ -5688,7 +5552,8 @@
               const coverBonus = (hideScore[i] - 1) * (isBush ? 14.0 : 2.6) + (isBush ? 26.0 : 0) + searchHideBoost;
               const trapPenalty = (!isBush && open <= 2) ? 18 : 0;
               const blPenalty = ap.blacklist.has(i) ? 80 : 0;
-              let score = res.cost[i] * 1.12 - 1.0 * Math.min(md, 13) - 0.65 * lead - 0.7 * open - coverBonus + trapPenalty + blPenalty;
+              const watchedPenalty = (isBush && apCellWatched(x + 0.5, y + 0.5)) ? 60 : 0; // never pick a bush a guard is looking at
+              let score = res.cost[i] * 1.12 - 1.0 * Math.min(md, 13) - 0.65 * lead - 0.7 * open - coverBonus + trapPenalty + blPenalty + watchedPenalty;
               if (validHide(i)) {
                 if (!isBush) score += apCornerPenalty(x, y, i, res, pdist, gdist); // do not run into a dead end the guards can seal off
                 score += apCalmGuardPenalty(x, y, calmGuards); // do not lead the chase into guards that have not noticed anything yet
@@ -5719,7 +5584,7 @@
             }
             if (bestQ) { target = idx(bestQ.x, bestQ.y); ap.goal = bestQ; }
           }
-        } else if (target < 0 && hunted) {
+        } else if (target < 0 && hunted && !running) {
           ap.hide = -1; ap.action = 'lying low'; ap.path = []; return;
         } else if (target < 0) {
           ap.hide = -1;
@@ -5744,7 +5609,7 @@
                   (g.path && g.path.some(([px, py]) => Math.hypot(px + 0.5 - ex, py + 0.5 - ey) < 4.5)))
               );
               if (exitBlocked) { ap.wantPath = apPathTo(res, sx, sy, target); ap.wantPathT = simTime; }
-              if (exitBlocked && hereD < 22 && risk < 0.5) { ap.action = 'waiting for exit clear'; ap.path = []; return; }
+              if (!running && exitBlocked && hereD < 22 && risk < 0.5) { ap.action = 'waiting for exit clear'; ap.path = []; return; }
             }
             ap.action = 'heading to exit';
           }
@@ -5759,7 +5624,7 @@
           for (let k = 0; k < Math.min(4, path.length); k++) {
             if (danger[idx(path[k][0], path[k][1])] >= 28) { blocked = true; break; }
           }
-          if (blocked && ap.wait < 2.6 && risk < 0.5) { ap.wait += 0.14; ap.action = 'waiting for gap'; ap.path = []; return; }
+          if (!running && blocked && ap.wait < 2.6 && risk < 0.5) { ap.wait += 0.14; ap.action = 'waiting for gap'; ap.path = []; return; }
           if (blocked && ap.wait >= 2.6) { ap.blacklist.set(idx(sx, sy), simTime + 3.0); ap.wait = 0; }
         }
         if (ap.action !== 'waiting for gap' && ap.action !== 'hiding' && ap.action !== 'hiding in bush') ap.wait = Math.max(0, ap.wait - 0.08);
@@ -5951,10 +5816,16 @@
       }
 
       // Nearest tile (or bush) that no active guard can see; returns a move direction toward it, or null.
+      // true when a guard's vision cone currently covers this spot with a clear line (the bot is being looked at)
+      function apCellWatched(x, y) {
+        return guards.some(g => !g.dead && (g.stunTimer || 0) <= 0 &&
+          Math.hypot(g.x - x, g.y - y) < (g.sight || SIGHT_RANGE) + 1.5 &&
+          inVisionCone(g, x, y) && hasLineOfSight(g.x, g.y, x, y));
+      }
       function apCutSight() {
         if (!ap.cut || Math.abs(simTime - ap.cut.t) > 0.2) {
           const watchers = guards.filter(g => !g.dead && (g.stunTimer || 0) <= 0);
-          const hidden = (x, y) => grid[idx(x, y)] === BUSH || watchers.every(g => Math.hypot(g.x - x - 0.5, g.y - y - 0.5) > (g.sight || SIGHT_RANGE) + 1.5 || !hasLineOfSight(g.x, g.y, x + 0.5, y + 0.5));
+          const hidden = (x, y) => (grid[idx(x, y)] === BUSH ? !apCellWatched(x + 0.5, y + 0.5) : watchers.every(g => Math.hypot(g.x - x - 0.5, g.y - y - 0.5) > (g.sight || SIGHT_RANGE) + 1.5 || !hasLineOfSight(g.x, g.y, x + 0.5, y + 0.5)));
           const sx = Math.floor(player.x), sy = Math.floor(player.y), prev = new Map([[idx(sx, sy), -1]]), q = [[sx, sy, 0]];
           let found = -1;
           for (let h = 0; h < q.length && found < 0; h++) {
@@ -6158,15 +6029,7 @@
             deployDecoy();
             ap.action = 'decoy from bush';
           }
-          // a guard that is merely looking at the bush (it has not spotted the bot) counts too
-          const bushWatched = inBushNow && guards.some(g => !g.dead && (g.stunTimer || 0) <= 0 &&
-            Math.hypot(g.x - player.x, g.y - player.y) < (g.sight || SIGHT_RANGE) + 1.5 &&
-            inVisionCone(g, player.x, player.y) && hasLineOfSight(g.x, g.y, player.x, player.y));
-          if (inBushNow && (seenNow || bushWatched) && nearGuardDist > 2.2 && (ap.risk || 0) < 0.5) {
-            ap.path = []; ap.hide = idx(Math.floor(player.x), Math.floor(player.y));
-            if (ap.action !== 'decoy from bush') ap.action = 'hiding in bush';
-            return { dx: 0, dy: 0 };
-          }
+          // a bot in a bush that a guard is looking at does not sit there: it moves on (cut sight / flee / stun) like anywhere else
           const cutDir = seenNow && hunted ? apCutSight() : null;
           if ((wantDecoy || wantSound) && seenNow && cutDir) {
             ap.action = 'cutting sight before gadget'; ap.path = []; return cutDir;
@@ -6183,6 +6046,17 @@
             deploySoundMaker();
             ap.action = 'deploying sound maker';
           }
+        }
+
+        // DETECTION meter says ALERTED (a guard is chasing the bot): keep running, never stop or sit in a bush, until it is no longer ALERTED.
+        if (gameState === 'playing' && guards.some(g => !g.dead && g.state === 'chase')) {
+          ap.runUntil = simTime + 2.5;
+        }
+        // A guard is looking at the bush the bot is in: do not sit there, walk out to cover nobody is watching.
+        if (gameState === 'playing' && apCellWatched(player.x, player.y)) {
+          ap.runUntil = simTime + 3.0; // keep moving for a few seconds so the guard cannot look at it again
+          const leave = apCutSight();
+          if (leave) { ap.action = isPlayerInBush() ? 'leaving watched bush' : 'running from sight'; ap.path = []; ap.hide = -1; ap.timer = 0; return leave; }
         }
 
         if (strikeCooldown <= 0 && gameState === 'playing') {
@@ -6309,7 +6183,7 @@
         const pgx = Math.floor(player.x);
         const pgy = Math.floor(player.y);
         for (const p of pickups) {
-          if (p.collected || p.carriedBy) continue;
+          if (p.collected) continue;
           if (Math.hypot(p.x + 0.5 - player.x, p.y + 0.5 - player.y) < 0.62) {
             p.collected = true;
             collectedDiamonds += p.value;
@@ -6317,8 +6191,21 @@
             const allDone = collectedDiamonds >= totalDiamonds;
             if (!bench.active) { sfx.pickup(allDone); pickupFx(p.x + 0.5, p.y + 0.5, !!p.big); }
             alertEliteGuards(player.x, player.y); // elite guards always learn where you are, big pickup or not
+            const deliveriesLeft = guards.some(m => m.minion && !m.dead && (m.dropCharges || 0) > 0);
+            if (allDone && !deliveriesLeft) {
+              let broke = false;
+              for (const b of guards) {
+                if (!b.dead && b.boss && b.shieldLocked) {
+                  b.shieldLocked = false;
+                  b.shield = 0;
+                  broke = true;
+                  fx.push({ kind: 'poof', x: b.x, y: b.y, t: 0, dur: 0.6 });
+                }
+              }
+              if (broke) setStatus(`SHIELD BROKEN! All pickups collected — strike the boss from behind!`);
+              else if (!p.big) setStatus(`All diamonds collected (${collectedDiamonds}/${totalDiamonds})! Head to the EXIT.`);
+            }
             if (p.big) triggerBigAlarm(player.x, player.y);
-            else if (allDone) setStatus(`All diamonds collected (${collectedDiamonds}/${totalDiamonds})! Head to the EXIT.`);
           }
         }
         if (inBounds(pgx, pgy) && grid[idx(pgx, pgy)] === HOLE) {
@@ -6428,20 +6315,8 @@
           else setStatus(`EXIT locked! Collect ${remaining} more diamond${remaining === 1 ? '' : 's'} to escape. (Diamonds: ${collectedDiamonds}/${totalDiamonds})`);
         }
 
-        const wasRush = !!exitRush;
-        exitRush = null;
-        if (GUARDS_CAMP_EXIT && totalDiamonds > 0 && collectedDiamonds >= totalDiamonds) {
-          for (let i = 0; i < grid.length; i++) if (grid[i] === EXIT) { exitRush = [i % COLS, (i / COLS) | 0]; break; }
-          if (exitRush && !wasRush) {
-            exitPosts = computeExitPosts(exitRush[0], exitRush[1]);
-            exitWays = computeExitWays(exitRush[0], exitRush[1], guards.filter(o => !o.dead && o.kind !== 'boss3').length);
-            for (const o of guards) { o.rushStay = 0; o.rushDone = false; o.rushWay = null; o.rushBadWay = null; o.rushSpot = null; o.rushHold = 0; o.huntWay = null; }
-            if (!bench.active) { sfx.siren(); alarmPulse = { x: exitRush[0] + 0.5, y: exitRush[1] + 0.5, t0: simTime }; }
-          }
-        }
         updateTeamTactics(dt);
         updateAlertTeam();
-        updateGemHeist();
         tryAutoBackstab(); // auto-stab: walking up behind a guard stabs it
         for (const g of guards) updateGuard(g, dt);
         separateGuards();
@@ -6541,7 +6416,32 @@
 
         for (const g of guards) {
           if (g.dead) continue;
-          if (g.shield > 0) g.shield = Math.max(0, g.shield - dt);
+          if (g.shield > 0 && !g.shieldLocked) g.shield = Math.max(0, g.shield - dt);
+          if (g.minion && (g.dropCharges || 0) > 0 && g.deliveryTarget && (g.spawnT || 0) <= 0 && (g.stunTimer || 0) <= 0) {
+            const tx = g.deliveryTarget.x + 0.5, ty = g.deliveryTarget.y + 0.5;
+            const d = Math.hypot(tx - g.x, ty - g.y);
+            if (d <= 0.85) {
+              // Drop pickup at target!
+              pickups.push({ x: g.deliveryTarget.x, y: g.deliveryTarget.y, collected: false, big: false, value: 1, bossDrop: true });
+              totalDiamonds += 1;
+              g.dropCharges -= 1;
+              fx.push({ kind: 'summon', x: tx, y: ty, t: 0, dur: 0.45 });
+              if (g.dropCharges > 0) {
+                g.deliveryTarget = pickRandomDeliverySpot(g);
+                g.path = findPathFast(g, g.deliveryTarget.x, g.deliveryTarget.y, true) || [];
+              } else {
+                g.guardPost = { x: g.deliveryTarget.x, y: g.deliveryTarget.y };
+                g.deliveryTarget = null;
+              }
+            } else {
+              const spd = (GUARD_SPEED * (g.speedMul || 1) * 1.15) * dt;
+              const ang = Math.atan2(ty - g.y, tx - g.x);
+              const nx = g.x + Math.cos(ang) * spd, ny = g.y + Math.sin(ang) * spd;
+              if (canPlayerOccupy(nx, g.y, g.r || GUARD_RADIUS)) g.x = nx;
+              if (canPlayerOccupy(g.x, ny, g.r || GUARD_RADIUS)) g.y = ny;
+              g.facing = ang;
+            }
+          }
           if (g.alertT > 0) {
             g.alertT = Math.max(0, g.alertT - dt);
             if (g.alertT === 0) {
@@ -6603,14 +6503,15 @@
         const gSightD = guardSight(g);
         for (let a = -gFovD; a <= gFovD + 1e-6; a += step) {
           const ang = g.facing + a;
+          const ca = Math.cos(ang), sa = Math.sin(ang);
           let dist = 0;
           while (dist < gSightD) {
-            const nx = g.x + Math.cos(ang) * (dist + 0.12);
-            const ny = g.y + Math.sin(ang) * (dist + 0.12);
+            const nx = g.x + ca * (dist + 0.12);
+            const ny = g.y + sa * (dist + 0.12);
             if (blocksSight(Math.floor(nx), Math.floor(ny))) break;
             dist += 0.12;
           }
-          rays.push([g.x + Math.cos(ang) * dist, g.y + Math.sin(ang) * dist]);
+          rays.push([g.x + ca * dist, g.y + sa * dist]);
         }
 
         const ox = g.x * TILE;
@@ -7327,8 +7228,7 @@
         lastSeenVel = { x: 0, y: 0 };
         lastSeenTime = -999;
         alertTimer = 0;
-        teamNextT = 0; gemHeistDone = false;
-        for (const q of pickups) { q.carriedBy = null; }
+        teamNextT = 0;
         probTimer = 0;
         simTime = 0;
         collectedCount = 0;
@@ -8698,153 +8598,72 @@
       // =========================================================================
       // Campaign
       // =========================================================================
-      let CAMPAIGN_SIZE = 30;
-      const CAMPAIGN_KEY = 'heistCampaignV1';
+      let CAMPAIGN_SIZE = 50;
+      const CAMPAIGN_KEY = 'heistCampaignV2';
       const HAND_LEVELS = {
-        "1": { "name": "Front Door", "rows": ["########################################","########################################","##........##############################","##........#####................#########","##........#####.b...........D..#########","##..P..........................#########","##........#####................#########","##........#####....##....##....#########","##........#####....##....##....#########","##........#####................##.....##","####..#########................##.....##","####..#########................##.....##","####..#########.......g.............X.##","####..#########................##.....##","##........#####................##.....##","##.b......#####................##.....##","##........#####....##....##....##.....##","##........#####....##....##....#########","##.............................#########","##........#####................#########","##...D....#####..D.............#########","##........#####..............b.#########","##........#####................#########","########################################","########################################","########################################"] },
-        "5": { "name": "Glass House", "rows": [
-          "########################################",
-          "########################################",
-          "########################################",
-          "##########......##........##...##########",
-          "##########.b..g.......b........D.##########",
-          "##########......##........##...##########",
-          "##########..o........##........o.##########",
-          "##########...wwwwwwwwwwwwww...##########",
-          "##########...w...b....b...w...##########",
-          "##########...w..##....##..w...##########",
-          "##.......#...w...#....#...w...###.....##",
-          "##...b...#...w............w...###..o..##",
-          "##..P........b.....B......w.........X.##",
-          "##.......#...w............w...###..b..##",
-          "##...o...#...w...#....#...w...###..D..##",
-          "##########...w..##....##..w...##########",
-          "##########...w...b....b...w...##########",
-          "##########...wwwwwwwwwwwwww...##########",
-          "##########..o...##........##...##########",
-          "##########..g.......b......e...##########",
-          "##########......##........##...##########",
-          "##########.D...b............b..##########",
-          "##########........o.......o....##########",
-          "########################################",
-          "########################################",
-          "########################################"
-        ] },
-        "10": { "name": "Juggernaut's Yard", "rows": [
-          "########################################",
-          "##############...######...##############",
-          "##############.D.######.D.##############",
-          "##############...######...##############",
-          "###############.########.###############",
-          "########.g....................g.########",
-          "########.b....................b.########",
-          "########........................########",
-          "########....##....b..b....##....########",
-          "########....##...##..##...##....########",
-          "##.....###...#............#...###.....##",
-          "##.....###....................###.....##",
-          "##..P........b....1.....b..........X..##",
-          "##.....###....................###.....##",
-          "##.....###...#............#...###.....##",
-          "##.....###...##..##..##..##...###.....##",
-          "########....##....b..b....##....########",
-          "########..g.##............##.g..########",
-          "########........................########",
-          "########.b....................b.########",
-          "########........................########",
-          "###############.########.###############",
-          "##############...######...##############",
-          "##############.D.######.D.##############",
-          "##############...######...##############",
-          "########################################"
-        ] },
-        "15": { "name": "Crossfire Hall", "rows": [
-          "########################################",
-          "###############..........###############",
-          "###############..b....b..###############",
-          "###############..######..###############",
-          "###############....##....###############",
-          "###############..........###############",
-          "###############..D....D..###############",
-          "#################......#################",
-          "####........#######..#######........####",
-          "####..b..#..#######..#######..#..b..####",
-          "####.....#.............r.......#.....####",
-          "####.....#..######....######..#.....####",
-          "####..P..#........#..#........#..X..####",
-          "####.....#..######....######..#.....####",
-          "####.....#.............s.......#.....####",
-          "####..b..#..#######..#######..#..b..####",
-          "####........#######..#######........####",
-          "#################......#################",
-          "###############..D....D..###############",
-          "###############..........###############",
-          "###############....##....###############",
-          "###############..######..###############",
-          "###############..b..r.r..###############",
-          "###############..........###############",
-          "###############..........###############",
-          "########################################"
-        ] },
-        "20": { "name": "Queen's Gallery", "rows": [
-          "########################################",
-          "##.b...........o....##....o.........b.##",
-          "##..D........#.....##.....#........D..##",
-          "##...........#.....##.....#...........##",
-          "##.....######......##......######.....##",
-          "##.....#....#......##......#....#.....##",
-          "##..w..............##..............w..##",
-          "##.......r.........##.........r.......##",
-          "##...........o.....##.....o...........##",
-          "#######.......###########.......#######",
-          "##.........w..#.........#..w..........##",
-          "##..P............b..2..b...........X..##",
-          "##..b..........o...........o........b.##",
-          "##........#.......b.....b.........#...##",
-          "#######.......###########.......#######",
-          "##...........o.....##.....o...........##",
-          "##........g..................g........##",
-          "##.....######......##......######.....##",
-          "##.....#....#......##......#....#.....##",
-          "##..w..............##..............w..##",
-          "##..D........#.....##.....#........D..##",
-          "##...........#.....##.....#...........##",
-          "##.b...........o....##....o........b..##",
-          "##.................##.................##",
-          "##.................##.................##",
-          "########################################"
-        ] },
-        "25": { "name": "The Gauntlet", "rows": [
-          "########################################",
-          "#....o.......w........o.......b...w....#",
-          "#.P..B.....b.......w........o..........#",
-          "#....#.......o...........#........b....#",
-          "#.........#.........#.........#........#",
-          "#####################################..#",
-          "#...b.....#...o.....#...w.....#...o....#",
-          "#.....b...#.........#.....b...#.....D..#",
-          "#...o................. ......w.......#",
-          "#.......w.....o...........b............#",
-          "#..#####################################",
-          "#....b.......o.....w........b.....o....#",
-          "#.......w.e.........s...........w......#",
-          "#..D........ .............b.............#",
-          "#....o....#....w....#....o....#...w...#",
-          "#####################################..#",
-          "#...b.....#.........#...w.....#...o....#",
-          "#.....o...#...w.....#.........#..r.....#",
-          "#......w.... .......o.......b.......D..#",
-          "#...o..........b.......w...............#",
-          "#..#####################################",
-          "#.....w......o.....g.....b........o....#",
-          "#.......b........... ..........w.......#",
-          "#...............o........g........b.X..#",
-          "#....w....#....b....#....o....#...w...#",
-          "########################################"
-        ] },
-        "30": { "name": "The Director's Vault", "rows": ["########################################","########################################","##....................................##","##..D..............................D..##","##...............b.##.b...............##","##.................##.................##","##........##b..............b##........##","##........##................##........##","##....................................##","##....................................##","##....................................##","##....................................##","##.P.....b.........3..........b......X##","##....................................##","##....................................##","##....................................##","##....................................##","##........##................##........##","##........##b..............b##........##","##.................##.................##","##...............b.##.b...............##","##..D..............................D..##","##..................B.................##","########################################","########################################","########################################"] }
+        "1": {"name":"Front Door","rows":["################################################","################################################","################################################","##.........#####################################","##.........#########################.........###","##..Pb.....#####...............#####.........###","##.............d.............D.#####..b......###","##.........##.##...............#####.........###","##.........##.##....##....##.....d...........###","##.........##.##....##....##...#####...D.....###","######.######.##........g......#####.........###","######.######.##...............#####.........###","######.######.##w.....b........#######w#.#######","######d######.##w..............#####.........###","######.######.##w..o...........#####.........###","######.######.##.................###......b..###","##.........##.#######............###.........###","##.........##.#######............###...g.....###","##.........##.#######............###.........###","##.........##.#######.............d..........###","##...............................###.........###","##..b......##########...b....D...###.......X.###","##...D.....##########........o...###.........###","##.........##########............###############","##.........#####################################","################################################","################################################","################################################","################################################","################################################"]},
+        "2": {"name":"Back Alley","rows":["################################################","################################################","##........##..........................##########","##........##.......##..........##.....##########","##..Pb.....d.......##..........##...D.......####","##........##..........................#####.####","##........######.#########.########.#######.####","##........######d#########.########.#######.####","##........######.#########.########.#######.####","#####.....###........#........#........####d####","#####.....###.b......#.....D..w........####.####","#####.....###........#........#........#......##","#######.#####.................#....g.b.#......##","#######.#####........#........#........#.b....##","#######.#####........#....o............#......##","#######.#####........#........#........#......##","#######.#####........w...g....#........#......##","#######.#####........#........#........#......##","#######.#####..D.....#......b.#....D...#......##","#######.#####........#........#........#....X.##","#######.#########.################.#####......##","#######.#########.################d########.####","#######.#########.################.########.####","#######.####..........................#####.####","#######.####............###...........#####.####","#######.......b.........###.................####","############..........................##########","################################################","################################################","################################################"]},
+        "3": {"name":"Loading Dock","rows":["################################################","################################################","##........###.......#.......#.......#........###","##........###.......#.......#.......#........###","##..Pb....###.......#...D...#.......#..b..D..###","##.........d........w...............w........###","##........###.......#.......#.......#........###","##........###.......#.......#.......#........###","##........###.......#.......#.......#........###","#####.##########.#######.#######.########.######","#####.##########.#######d#######.########.######","#####.##########.#######.#######.########.######","#####.####............................###.######","#####.####...........o................###.######","#####.####..o.....................o...###.######","#####.####....#####.g.................###g######","#####.####...............######.......###.######","#####.####.......................g....###.######","#####.####........wwwww...............###.######","#####.####.b............b..........b..###.######","#####.####............................###.######","#####.####################.##########.........##","###............###########.##########.........##","###............####..............####.........##","###.b......D...####..............####.........##","###.............d..................d........X.##","###............####.......D......####.........##","###################..............####.........##","################################################","################################################"]},
+        "4": {"name":"Night Market","rows":["################################################","################################################","###########.........#.........#.........########","###########.........#.........#.........########","#####..........D.b............#....D........####","#####.#####.........#.........w.........###.####","#####.#####.........#.........#.........###.####","#####.#####.........#.........#.........###.####","#####.#########.#########.#########.#######d####","#####.#########.##............#####.#######.####","#####.#######.......................###.......##","##.......####.........b.......o....####.......##","##.......####.......g...........b..####..b....##","##..b....####...wwww...............####.......##","##..P......d...........##..........g###.......##","##.......####..........##............d......X.##","##.......####...............wwww...####.......##","##.......####.......o........e.....####.......##","##.......####.b....................####.......##","#####.#######.......................###.......##","#####.#########.##............#####.#######.####","#####.#########.#########.#########.#######d####","#####.#####.........#.........#.........###.####","#####.#####.........#.........#.........###.####","#####.#####.........#...................###.####","#####..........D....w.........#...b.D.......####","###########.........#.........#.........########","###########.........#.........#.........########","################################################","################################################"]},
+        "5": {"name":"Warden's Courtyard","rows":["########################################################","########################################################","#############.........############.........#############","#############.........##........##.........#############","#############..D.b....##........##......D..#############","########...........................................#####","########.####.........##........##.........#######.#####","########.####.........##........##.........#######.#####","#####....####.........######.#####.........#######.#####","#####....########.##########d#########.###########.#####","#####....#####............................########d#####","#####....#####.b........................b.########.#####","#####....#####......g.....................########.#####","##........####....#..................#....####........##","##........####............................####........##","##........####..........wwwdwwww..........####........##","##........####..........w......w..........####........##","##..Pb......d........o....b....w..o....W....d.......X.##","##........####..........w...B.............####........##","##........####..........w......w..........####........##","##........####..........wwwwdwww..........####........##","##........####............................####........##","#####....#####....#..................#....########.#####","#####....#####.....................g......########.#####","#####....#####.b........................b.########d#####","#####....#####............................########.#####","#####....########.##########d#########.###########.#####","########.####.........######.#####.........#######.#####","########.####.........##........##.........#######.#####","########.####.........##........##.........#######.#####","########...........................................#####","#############..D......##........##....b.D..#############","#############.........##........##.........#############","#############.........############.........#############","########################################################","########################################################"]},
+        "6": {"name":"Rooftop Run","rows":["##################################################","##################################################","################................##################","##.........#####..b..........D..##################","##.........#####...........##...#####..........###","##.........#####....wwww...##...#####.......D..###","##..Pb.......d.........................b.......###","##.........#####................#####..........###","##.........#####.o..............#####...##.....###","##.........#####..................###...##.....###","##.........###########.#..........###..........###","##.........###########.#..g.......###.......o..###","##.........###########.#.......................###","######.###############.#.......b..###..........###","######.###############.#..........########.#######","######.###############.###################d#######","######.############.......################.#######","######.############.......###########..........###","##.........########.......###########..........###","##.........####...............#######.......b..###","##.........####..............o#######.....g....###","##.........####...............#######..........###","##..b........d.....wwww........................###","##.........####..........e....#######..........###","##.........####............b..#######...D......###","##.........####..D............#######........X.###","##.........####...............#######..........###","##################################################","##################################################","##################################################"]},
+        "7": {"name":"Subway Tunnels","rows":["##################################################","##################################################","##################################################","############..........................############","############...D....o..............D..##........##","######..........................................##","######.#####..........................##........##","######.###########.############.########..b.....##","######.###########d############.########........##","##........########.############.########........##","##........###........................###........##","##........###.....................u..###........##","##........###...#................#...###........##","##..Pb....###.........wwwwww.........###........##","##.........d.............b.w..........d..##.#w####","##........###.b.......w............b.###........##","##........###.......g.wwwwww.........###........##","##........###...#................#...###........##","##..b.....###........................###........##","##........###........................###...g....##","##........########.############.########........##","######.###########.############d########........##","######.###########.############.########........##","######.#####..........................##........##","######.#####..........................##......X.##","######.........D.............o.....D............##","############..........................############","##################################################","##################################################","##################################################"]},
+        "8": {"name":"Casino Floor","rows":["##################################################","##################################################","###########............#............##############","###########..D.........#.........D..##############","###########...b.....................##############","#####..................#.....................#####","#####.#####............w............########.#####","#####.#####............#............########.#####","#####.###########.#############.############d#####","#####.###########.#############.############.#####","#####.######.........................###........##","##.......###........g......b.........###........##","##.......###....###...###............###..b.....##","##.......###....###...###....wwwwww..###........##","##.......###.................w....w..###........##","##..Pb....d...b.....o........d..B.w..###........##","##.......###.................w....d...d.........##","##.......###.................w....w..###........##","##.......###....###...###....wwwwww..###........##","##.......###....###...###u...........###........##","##.......###...............b.........###......X.##","#####.######.........................###........##","#####.###########.#############.############.#####","#####.###########.#############.############d#####","#####.#####............#............########.#####","#####.#####............#............########.#####","#####.#####............w........gb..########.#####","#####..................#.....................#####","###########..D...................D..##############","###########............#............##############","##################################################","##################################################"]},
+        "9": {"name":"Warehouse Nine","rows":["####################################################","####################################################","##........########################.......#........##","##........########################.......#........##","##........############........####.......#.b...D..##","##..Pb....############........####................##","##.............d..........D..............#........##","##........############........####.......w........##","##........############....b...####.......#........##","##........############........####.......#........##","#####.################...e....########.########.####","#####d################........########.########.####","#####.################........########.########.####","###.................##.ww.ww................###.####","###.....b........o..#####.##.....b..........###.####","###.................#####.##................###d####","###...#...#...#.....#####.##...#...#...#....###.####","###...#...#...#.....#####.##...#...#...#....###.####","###...#...#.g.#.........d......#.u.#...#....###.####","###...#...#...#.....########...#...#...#....###.####","###...#...#...#.....########................#.....##","###.................########.....o..........#.....##","###.................########...#...#...#....#.....##","###...#...#...#.....########...#...#...#....#.....##","###...#...#...#.....########...#...#.g.#..........##","###...#...#...#................#...#...#....#.....##","###.............Db..########............D...#.....##","###.................########................#...X.##","#############################################.....##","####################################################","####################################################","####################################################"]},
+        "10": {"name":"Striker's Atrium","rows":["########################################################","########################################################","##############............................##############","##############............................##############","##############..D...b..................D..##############","#####..............................................#####","#####.########............................########.#####","#####.########............................########.#####","#####.###########.#####..........#####.###########.#####","#####.###########.#####..........#####.###########d#####","#####.###########.#####..........#####.###########.#####","#####.########............................########.#####","#####.########.b.....e..................b.########.#####","##........####....##................##....####........##","##........####....##................##....####........##","##........####....##....www.wwww....##....####........##","##........####..........w......w..........####........##","##..Pb......d........o.....b...w..o....E....d.......X.##","##........####..........w...B.............####........##","##........####..........w......w..........####........##","##........####....##....wwww.www....##....####........##","##........####....##................##....####........##","##........####....##................##....####........##","#####.########.b..................e.....b.########.#####","#####.########............................########.#####","#####.###########.#####..........#####.###########.#####","#####.###########.#####..........#####.###########d#####","#####.###########.#####..........#####.###########.#####","#####.########............................########.#####","#####.########............................########.#####","#####.########............................########.#####","#####...........D..................b...D...........#####","##############............................##############","##############............................##############","########################################################","########################################################"]},
+        "11": {"name":"Clock Tower","rows":["##################################################","##################################################","##################..............##################","###########.....##..............##.....###########","###########.b...##......u.......##..D..###########","#####........................................#####","#####.#####..D..##..............##.....#####.#####","#####.#####.....##..............##.....#####.#####","#####.##################d###################.#####","#####.##################.###################d#####","#####.#######........................#######.#####","##.......####.b......................####.......##","##.......####......g.................####.......##","##.......####....w...###d####...w....####.b.....##","##.......####........#......#........####.......##","##..Pb....d....o........b...#.....o...d.........##","##.......####........#...............####.....X.##","##.......####........#......#........####.......##","##.......####....w...####d###...w....####.......##","##.......####..................s.....####.......##","##.......####......................b.####.......##","#####.#######........................#######.#####","#####.###################d##################d#####","#####.###################.##################.#####","#####.#####.....##..............##.....#####.#####","#####.#####.....##..............##..D..#####.#####","#####........................................#####","###########..D..##.......e......##..b..###########","###########.....##..............##.....###########","##################..............##################","##################################################","##################################################"]},
+        "12": {"name":"Bank Lobby","rows":["####################################################","####################################################","####################################################","################################.......#############","#####.........................##.......#############","#####.######.......D..........d.....b..#############","#####.######.b................##.......##.........##","#####.######..................##w......d..........##","#####.######....#......#......##.......##.b.......##","#####.######..................##.......##.........##","##.......###........g.......b.##.......##.........##","##.......###..................#####.#####..#####..##","##.......###........o.........##.......##..#...#..##","##.......###..................##.......##..#...#..##","##.......###..................##....s..##..d...#..##","##..Pb....d............................##..#.B.#..##","##.......###....#......#......##.......##..#...#..##","##.......###..................##....D..##..d...#..##","##.......###..................##.......##..#...#..##","##.......###..................##.......##..#...#..##","##.......###........o.........#####.#####..#####..##","##.......###................b.##.......##.........##","#####.######..............u...##.......##.e.......##","#####.######....#......#......##.......##.........##","#####.######..................##.......d........X.##","#####.######.b................##w......##.........##","#####.######.......D..........d........#############","#####.........................##....D..#############","################################.......#############","####################################################","####################################################","####################################################"]},
+        "13": {"name":"Greenhouse","rows":["####################################################","####################################################","####################################################","###########..........#..........#..........#########","#####.............D..#..........#.......D..#########","#####.#####..........#..........#..........#########","#####.#####..........#..bb......#...............####","#####.#####....o................#.....o....####.####","#####.#####..........#..........#..........####.####","#####.#####..........#.....................####d####","#####.#####..........#..wwwwww..#..........####.####","##.......##..........#..........#..........##.....##","##.......##..wwwwww..#..........#..wwwwww..##.....##","##.......##..........#.....u....#..........##.....##","##.......##..........#..........#..........##.....##","##..Pb...d...bb...bb.w..........#..bb......d......##","##.......##..........#.....o....#..........##...X.##","##.......##..........#..........w....s.....##.....##","##.......##.....g....#..........#..........##.....##","##.......##..........#..........#..........##.....##","##.......##..wwwwww..#..........#..wwwwww..##.....##","#####.#####..........#..........#..........####.####","#####.#####..........#..wwwwww..#..........####d####","#####.#####.....................#..........####.####","#####.#####..........#..........#..........####.####","#####.#####..........#.................bb.......####","#####.#####..........#.......bb.#..........#########","#####................#..D.......#..D.......#########","###########..........#..........#..........#########","####################################################","####################################################","####################################################"]},
+        "14": {"name":"Observatory","rows":["####################################################","####################################################","##############........................##############","##############........................##############","##############..D........b.........D..####........##","#####....................u.............d..........##","#####.########........................####..b.....##","#####.########........................####........##","#####.#####..............................#........##","#####.#####..............................#........##","#####.#####..............................#........##","##.......##...#......................#...#........##","##.......##..........wwwwdwwwww..........#........##","##.......##.......e..w........w..........##.......##","##.......##..........w........w..........##.......##","##..Pb...d...............o....w..........d........##","##.......##..b.......w................b..##.......##","##.......##..........w.....o..w..........##.......##","##.......##..........w........w..........##.......##","##.......##..........wwwwwdwwww..s.......#........##","##.......##...#......................#...#........##","#####.#####..............................#........##","#####.#####..............................#...g....##","#####.#####..............................#........##","#####.########........................####..b.....##","#####.########........................####......X.##","#####..................................d..........##","##############..D........b.........D..####........##","##############........................##############","##############........................##############","####################################################","####################################################"]},
+        "15": {"name":"Volley Gallery","rows":["########################################################","########################################################","#############..............................#############","#############..............................#############","#############..D......b.................D..#############","#####..............................................#####","#####.#######..............................#######.#####","#####.#######..............................#######.#####","#####.###########.##########d##########.##########.#####","#####.###########.##########.##########.##########d#####","#####.########............................########.#####","#####.########............................########.#####","#####.########.b...#..u..#.....#.....#..b.########.#####","##........####.....#.....#.....#.....#....####........##","##........####.....#.....#.....#.....#....####........##","##........####.....#.....#wwwww#.....#....####........##","##........####............w...w...........####........##","##..Pb.....d..........o.....b.w...o.........d.......X.##","##........####............w.B..........U..####........##","##........####............w...w...........####........##","##........####.....#.....#wwwww#.....#....####........##","##........####.....#.....#.....#.....#....####........##","##........####.....#.....#.....#.....#....####........##","#####.########.b...#.....#.....#..u..#..b.########.#####","#####.########............................########.#####","#####.########............................########.#####","#####.###########.##########d##########.##########d#####","#####.###########.##########.##########.##########.#####","#####.#######..............................#######.#####","#####.#######..............................#######.#####","#####.#######..............................#######.#####","#####..........D..................b.....D..........#####","#############..............................#############","#############..............................#############","########################################################","########################################################"]},
+        "16": {"name":"Museum Wing","rows":["####################################################","####################################################","####################################################","##########..........#..........#..........##########","##########..D.......#..........#.......D..##########","#####...............#..........#................####","#####.####....ww.........ww.........ww....#####.####","#####.####....ww....#....ww....#....ww....#####.####","#####.####..........#..........#..e.......#####.####","#####.####..........w..........w..........#####.####","#####.####.b........#..........#.......b..#####.####","##......##..........#..........#..........##......##","##......#######d##########d##########d######......##","##......##................................##..b...##","##......##................r...............##......##","##..Pb..d............o....b...............d.......##","##......##.....................o..........##....X.##","##......##................................##......##","##......##................................##......##","##......#######d##########d##########d######......##","##......##..........#..........#..........##......##","#####.####.b........#..........#.......b..#####.####","#####.####.......s..#..........#......u...#####.####","#####.####................................#####.####","#####.####....ww....#....ww....#....ww....#####.####","#####.####....ww....#....ww....#....ww....#####.####","#####...............w..........w................####","##########..D.......#..........#.......D..##########","##########..........#..........#..........##########","####################################################","####################################################","####################################################"]},
+        "17": {"name":"Harbor Docks","rows":["####################################################","####################################################","##.......###########################################","##.......####...........................##........##","##.......####..b....##.............D....##........##","##........d.........##..o.g...................D...##","##.......####...........................##..b.....##","##.......####...........................##........##","##.......#########..#########..###########........##","##.......#########..#########..###########........##","##.......#########..#########..###########........##","##.......#########..#########..###########........##","##.......#########..#########..###########........##","##.......####...........ww..............##........##","##.......####..............b......s.....##........##","##..Pb....d............o.......##.......d..##.#w####","##.......####.........D...r....##.......##........##","##.......####......................b....##........##","##...b...####...........ww..............##........##","##.......#########..#########..###########........##","##.......#########..#########..###########........##","##.......#########..#########..###########........##","##.......#########..#########..###########...e....##","##.......#########..#########..###########........##","##.......####...........................##........##","##.......####...........................##........##","##........d.............##........o.D.............##","##.......####..b........##..............##......X.##","##.......####...........................##........##","##.......###########################################","####################################################","####################################################"]},
+        "18": {"name":"Penthouse","rows":["####################################################","####################################################","############............................############","############...D.....................D..############","#####...................o..e...................#####","#####.######............................######.#####","#####.######............................######.#####","#####.#############.###############.##########.#####","#####.#############.###############.##########d#####","#####.#############.###############.##########.#####","#####.######................##...........#........##","#####.######................##...........#........##","##.......###..b.............##..b........#..b.....##","##.......###................##...........#........##","##.......###.....wwwwww.....##...........#........##","##.......###.....w....w.....##...........d........##","##..Pb....d...........w.....d.....s......#........##","##.......###.....w..b.......##...........#...B....##","##.......###...r.w....w.....##...........w........##","##.......###.....wwwwww.....##...........#........##","##.......###................##...........#........##","##.......###..b.............##........b..#......X.##","#####.######................##...........#........##","#####.######................##...........#........##","#####.#############.###############.##########.#####","#####.#############.###############.##########d#####","#####.######............................######.#####","#####.######............................######.#####","#####.######............................######.#####","#####..........D........o..u.........D.........#####","############............................############","############............................############","####################################################","####################################################"]},
+        "19": {"name":"Server Farm","rows":["####################################################","####################################################","##########................................##########","##########.....D......................D...##########","#####.....................e.....................####","#####.####................................#####.####","#####.#########d###################.###########.####","#####.#########.###################.###########.####","#####.####..............####..............#####.####","#####.####.b............####.b............#####d####","#####.####..............####..............#####.####","#####.####...#...#...#..####...#...#...#..#####.####","##......##...#...#...#..####...#.s.#...#..##......##","##......##...#...#...#.........#...#...#..##......##","##......##...#...#...#..w......#...#...#..##..b...##","##......##...#...#...#..w......#...#...#..##......##","##..Pb..d................b................d.......##","##......##.....r...o.............o........##......##","##......##.................w..............##......##","##......##...#...#...#.....w...#...#...#..##......##","##......##...#...#...#.........#...#...#..##....X.##","##......##...#...#...#..####...#...#...#..##......##","#####.####...#...#...#..####...#...#.u.#..#####.####","#####.####...#...#...#..####...#...#...#..#####.####","#####.####............b.####............b.#####d####","#####.####..............####..............#####.####","#####.#########.###################d###########.####","#####.#########.###################.###########.####","#####.####................................#####.####","#####.####................................#####.####","#####..........D......................D.........####","##########................................##########","####################################################","####################################################"]},
+        "20": {"name":"Breacher's Vault","rows":["##########################################################","##########################################################","##############..............................##############","##############..............................##############","##############..D.....b..................D..##############","#####................................................#####","#####.########..............................########.#####","#####.########..............................########.#####","#####.###########.###########d##########.###########.#####","#####.###########.###########.##########.###########d#####","#####.########..............................########.#####","#####.########.b..........................b.########.#####","#####.########....####.s............####....########.#####","##........####....#..#..............#..#....####........##","##........####....####..............####....####........##","##........####.........w..##.###..w.........####........##","##........####............#....#............####........##","##..Pb.....d............o...b..#.o.......S....d.......X.##","##........####............#..B..............####........##","##........####............#....#............####........##","##........####.........w..###.##..w.........####........##","##........####....####..............####....####........##","##........####....#..#..............#..#....####........##","#####.########....####............s.####....########.#####","#####.########.b..........................b.########.#####","#####.########..............................########.#####","#####.###########.###########d##########.###########d#####","#####.###########.###########.##########.###########.#####","#####.########..............................########.#####","#####.########..............................########.#####","#####.########..............................########.#####","#####...........D...................b....D...........#####","##############..............................##############","##############..............................##############","##########################################################","##########################################################"]},
+        "21": {"name":"Sewer Maze","rows":["####################################################","####################################################","##........####...........#####.............#########","##........####..D........#####..........D..#########","##..Pb....####...........#####.............#########","##..........d......o.......d........o..........#####","##........####...........#####.............###.#####","##........####...........#####.............###.#####","##........####...........#####.............###.#####","######.############.###############.##########.#####","######.############.###############.##########.#####","######.############.###############.##########.#####","######.###########....ww..........#.##########.#####","###...........####..............b.####...........###","###...........####......o.........####...........###","###..b........####.............s..####..b........###","###.............d....#####.........d.............###","###...........####.....m..........####....r......###","###...........####.........####...####...........###","###...........####................####...........###","###...........####.b........o.....####...........###","########.#########...........ww...#########.########","########.#################.################.########","########.#################.################.########","########.#################.################.########","####.............####.............#####...........##","####..b..........####.............#####...........##","####........g....####..........b..#####...........##","####......o.......d.................d.............##","####.............####......o......#####...........##","####..D..........####...........D.#####.........X.##","####.............####.............#####...........##","####################################################","####################################################"]},
+        "22": {"name":"Jewelry Row","rows":["####################################################","####################################################","####################################################","##########..........#..........#..........##########","##########.D........#......u...#........D.##########","#####...............#..........#................####","#####.####....ww.........ww.........ww....#####.####","#####.####....ww....#....ww....#....ww....#####.####","#####.####..........#..........#..........#####.####","#####.####..........#..........#..........#####.####","#####.####..b.......#..........#..........#####.####","#####.####..........#..........#..........#####.####","##.......###ww#d#######ww#d#######ww#d######......##","##.......#................................##......##","##.......#.b..............b...............##.b....##","##.......#................................##......##","##..Pb............m..o...........r........d.......##","##.......#.....................o..........##....X.##","##.......#................................##......##","##.......#.............................b..##......##","##.......#................................##......##","##.......###ww#d#######ww#d#######ww#d######......##","#####.####..........#..........#..........#####.####","#####.####..........#..........#.......b..#####.####","#####.####..........#..........#..........#####.####","#####.####..........#..........#..........#####.####","#####.####....ww....#....ww....#....ww....#####.####","#####.####....ww.........ww.........ww....#####.####","#####...............#..........#................####","##########.D........#......e...#........D.##########","##########..........#..........#..........##########","####################################################","####################################################","####################################################"]},
+        "23": {"name":"Skybridge","rows":["######################################################","######################################################","##.............########################.............##","##.............########################.............##","##.........D...##wwwwwwwwwwwwwwwwwwww##........D.b..##","##........................m.........................##","##....................o.............................##","##.............##wwwwwwwwwwwwwwwwwwww##.............##","##.............########################.............##","##.............########################.............##","##.............########################.............##","#####w##.####################################.##w#####","##.............########........########.............##","##.............########.b......########.............##","##...........b.########........########..b..........##","##.............########...ww...########.............##","##..Pb.........d..........ww..........d....s......X.##","##.............#......................#.............##","##.............########........########.............##","##.............########....B...########.............##","##..b..........########.......b########.............##","##.............########........########.............##","########.##w##############################w##.########","##.............########################.............##","##.............########################.............##","##.............########################.............##","##.............##wwwwwwwwwwwwwwwwwwww##.....e.......##","##..........................r...o...................##","##..................................................##","##.........D...##wwwwwwwwwwwwwwwwwwww##........D....##","##.............########################.............##","##.............########################.............##","######################################################","######################################################"]},
+        "24": {"name":"Wine Cellar","rows":["####################################################","####################################################","############.........#.........#.........###########","############.........#.........#.........###########","############..D......#..b......#......D..###########","#####...........................................####","#####.######.........#.........#....r....######.####","#####.######.........#.........#.........######.####","#####.######.........#.........#.........######.####","#####.######.........#.........#.........######d####","#####.##########d#########.#########.##########.####","#####.##########.#########.#########.#######......##","##.......###..........ww.................###......##","##.......###..b..........................###..b...##","##.......###......#.......#.......#......###......##","##.......###......#..m....#.......#......###......##","##..Pb....d.......#.......#....o..#.......d.......##","##.......###......#...o...#.......#......###......##","##.......###......#.......#...s...#......###......##","##.......###......#.......#.......#......###......##","##.......###..........................b..###....X.##","##.......###..................ww.........###......##","#####.##########.#########.#########d#######......##","#####.##########.#########.#########.##########.####","#####.######.........#.........#.........######d####","#####.######.........#.........#.........######.####","#####.######.........#.........#.........######.####","#####.######.........#.........#.........######.####","#####.....................u.....................####","############..D......#..b......#......D..###########","############.........#.........#.........###########","############.........#.........#.........###########","####################################################","####################################################"]},
+        "25": {"name":"Prism Sanctum","rows":["##########################################################","##########################################################","##############..............................##############","##############..............................##############","##############..D.....b..................D..##############","#####................................................#####","#####.########..............................########.#####","#####.########..............................########.#####","#####.###########.###########d##########.###########.#####","#####.###########.###########.##########.###########d#####","#####.########..............................########.#####","#####.########.b..........................b.########.#####","#####.########..............................########.#####","##........####...#####..............#####...####........##","##........####...........www.wwww...........####........##","##........####...........w......w........R..####........##","##........####...........w......w...........####........##","##..Pb.....d........r.o......b..w..o.r........d.......X.##","##........####...........w...B..............####........##","##........####...........w......w...........####........##","##........####...........w......w...........####........##","##........####...........wwww.www...........####........##","##........####...#####..............#####...####........##","#####.########..............................########.#####","#####.########.b..........................b.########.#####","#####.########..............................########.#####","#####.###########.###########d##########.###########d#####","#####.###########.###########.##########.###########.#####","#####.########..............................########.#####","#####.########..............................########.#####","#####.########..............................########.#####","#####...........D...................b....D...........#####","##############..............................##############","##############..............................##############","##########################################################","##########################################################"]},
+        "26": {"name":"Armory","rows":["######################################################","######################################################","############..........#..........#..........##########","############..........#..........#..........##########","############...D......#..........#.......D..##########","#####.................w..........w................####","#####.######..........#.....s....#..........#####.####","#####.######..........#..........#..........#####.####","#####.######..........#..........#..........#####.####","#####.######..........#..........#..........#####.####","#####.###########d##########d##########d#########.####","#####.###########.##########.##########.#########.####","##.......###................................##......##","##.......###..............b.................##......##","##.......###..b.............................##..b...##","##.......###.......###...........###........##......##","##..Pb....d........#.#.....o.....#.#........d.......##","##.......###.......#.#...h.......#.#..m.....##......##","##.......###.......###...........###........##......##","##.......###.............................b..##....X.##","##.......###..............b.................##......##","##.......###................................##......##","#####.###########d##########d##########d#########.####","#####.###########.##########.##########.#########.####","#####.######..........#..........#..........#####.####","#####.######..........#..........#..........#####.####","#####.######..........#..........#..........#####.####","#####.######..........#.....B....#.....r....#####.####","#####.................w..........w................####","############...D......#..........#.......D..##########","############..........#..........#..........##########","############..........#..........#..........##########","######################################################","######################################################"]},
+        "27": {"name":"Control Room","rows":["######################################################","######################################################","######################################################","#############............................#############","#############.b...D.................D..b.#############","#####......................s.....................#####","#####.#######............................#######.#####","#####.#######...#####.............#####..#######.#####","#####.#######............................#######.#####","#####.#######.......h....................#######d#####","#####.#######............................#######.#####","#####.#######............................#######.#####","##.......####...#....wwwwwdwwwwww.....#..####.......##","##.......####...#....w..........w.....#..####.......##","##.......####...#....w..........w.....#..####..b....##","##.......####...#....w..b.......w.....#..####.......##","##..Pb.....d....#....d....o.....w.....#...d.........##","##.......####...#....w..........d.....#..####.......##","##.......####...#....w......o...w.....#..####.....X.##","##.......####...#....w..........w.....#..####.......##","##.......####...#....w..........w.....#..####.......##","##.......####...#....wwwwwwdwwwww.....#..####.......##","#####.#######............................#######.#####","#####.#######............................#######.#####","#####.#######.....................r......#######d#####","#####.#######............................#######.#####","#####.#######...#####.............#####..#######.#####","#####.#######............................#######.#####","#####......................u.....................#####","#############.b...D.................D..b.#############","#############............................#############","######################################################","######################################################","######################################################"]},
+        "28": {"name":"Vault Corridor","rows":["######################################################","######################################################","######################################################","######################################################","##########........#........#........#........#########","#####..........D..#........#.....D..#........#########","#####.####.b......#........w.b......#.............####","#####.####........#........#........#........####.####","#####.####........d........#........#....s...####.####","#####.####........#....m...#........d........####.####","#####.####........#........#........#........####.####","#####.####........#..wwww..#........#..####..####.####","##......##........#........#........#........##.....##","##......##..####..#........#........#........##.....##","##......##........#........#..####..#........##.b...##","##......##........#........#........#........##.....##","##..Pb..d.....o...#....o...d....o...#....o...d......##","##......##........#........#........#........##.....##","##......##........#........#........#........##...X.##","##......##........#........#..####..#........##.....##","##......##..####..#........#........#........##.....##","##......##........#........#........#........##.....##","#####.####........#..wwww..#........#..####..####.####","#####.####........#........#........d........####.####","#####.####....h...d........#....r...#........####.####","#####.####........#........#........#........####.####","#####.####........#........w........#........####.####","#####.####........#.b......#........#.b...........####","#####.............#.....D..#........#.....D..#########","##########........#........#........#........#########","######################################################","######################################################","######################################################","######################################################"]},
+        "29": {"name":"Iron Foundry","rows":["######################################################","######################################################","#############..........########..........#############","#############..D.......########.......D..#############","#############..........########........b.#############","#####............o........ds........o............#####","#####.#######..........########..........#######.#####","#####.#######..........########..........#######.#####","#####.#######..........########..........#######.#####","#####.############.#################.###########.#####","#####.############.#################.###########.#####","#####.######.......ww.....................######.#####","##.......###.b............................###.......##","##.......###..............................###.......##","##.......###........m..########...........###..b....##","##.......###...........#......#...........###.......##","##..Pb....d................b..#......o.....d........##","##.......###....o......#..................###.......##","##.......###...........#...B..#...........###.....X.##","##.......###...........########..h........###.......##","##.......###..............................###.......##","##.......###............................b.###.......##","#####.######......................ww......######.#####","#####.############.#################.###########.#####","#####.############.#################.###########.#####","#####.#######..........########..........#######.#####","#####.#######..........########..........#######.#####","#####.#######.b........########..........#######.#####","#####............o........dr........o............#####","#############..........########..........#############","#############..D.......########.......D..#############","#############..........########..........#############","######################################################","######################################################"]},
+        "30": {"name":"Reaper's Arena","rows":["##########################################################","##########################################################","##############..............................##############","##############..............................##############","##############..D.....b..................D..##############","#####................................................#####","#####.########..............................########.#####","#####.########..............................########.#####","#####.###########.###########d##########.###########.#####","#####.###########.###########.##########.###########d#####","#####.########..............................########.#####","#####.########.b..........................b.########.#####","#####.########..............................########.#####","#####.########.....###..............###.....########.#####","##........####.....###..............###.....####........##","##........####........m.....................####........##","##........####............ww.www............####........##","##........####............w....w............####........##","##..Pb.....d............o...b..w.o.......M....d.......X.##","##........####............w..B..............####........##","##........####............w....w............####........##","##........####............www.ww............####........##","##........####.....................m........####........##","##........####.....###..............###.....####........##","#####.########.....###..............###.....########.#####","#####.########..............................########.#####","#####.########.b..........................b.########.#####","#####.########..............................########.#####","#####.###########.###########d##########.###########d#####","#####.###########.###########.##########.###########.#####","#####.########..............................########.#####","#####.########..............................########.#####","#####.########..............................########.#####","#####...........D...................b....D...........#####","##############..............................##############","##############..............................##############","##########################################################","##########################################################"]},
+        "31": {"name":"Neon Arcade","rows":["######################################################","######################################################","############..........#..........#..........##########","############...D......#..........#.......D..##########","############..........#..........#.......b..##########","#####.................w.....m....w................####","#####.######..........#..........#..........#####.####","#####.######..........#..........#..........#####.####","#####.######..........#..........#..........#####.####","#####.###########.##########d##########.#########.####","#####.###########.##########.##########.#########.####","#####.######................................#####.####","##.......###.b..............................##......##","##.......###...#....#..............#....#...##......##","##.......###...#....#...wwwwwww..h.#....#...##..b...##","##.......###...#....#...w.....w....#....#...##......##","##..Pb....d.......n........b..w.o...........d.......##","##.......###..........o.w...................##......##","##.......###...#....#...w.....w....#....#...##......##","##.......###...#....#...wwwwwww....#....#...##....X.##","##.......###...#....#..............#....#...##......##","##.......###..............................b.##......##","#####.######................................#####.####","#####.###########.##########d##########.#########.####","#####.###########.##########.##########.#########.####","#####.######..........#..........#..........#####.####","#####.######..........#..........#..........#####.####","#####.######..........#..........#..........#####.####","#####.........b.......w..........w.....r..........####","############..........#..........#..........##########","############...D......#..........#.......D..##########","############..........#..........#..........##########","######################################################","######################################################"]},
+        "32": {"name":"Rail Yard","rows":["######################################################","######################################################","##..........########....................#####.......##","##..........########..................D.#####.......##","##...D......########..............................X.##","##...................#######.################..b....##","##.........................................##.......##","##..........................s..............##.......##","##...........b.............................##.......##","##.........................................##.......##","#####.######..#########w.########..######..##.......##","#####.######...............................##.......##","#####.######...............................d........##","#####.######......o.n.................o....##.......##","#####.######............b..................#####.#####","#####d######...............................#####.#####","#####.######..#########..########w.######..##.......##","#####.######...............................##.......##","#####.######......................b........##.......##","#####.######..................o..h.........##.......##","#####.######...............................##.......##","#####.######...............................##.......##","##.......###..#########w.########..######..##.......##","##.......###...............................##.......##","##.......###...............................d........##","##.......###..b........................e.b.##.......##","##..Pb....d....D.........................D.##.......##","##.......###...............................##.......##","##.......####################################.......##","##.......#############################################","##.......#############################################","##.......#############################################","######################################################","######################################################"]},
+        "33": {"name":"Power Substation","rows":["######################################################","######################################################","######################################################","############...............................###########","############.b...........................b.###########","#####.......................m....................#####","#####.######...####.......####......####...#####.#####","#####.######...#..#.......#..#......#..#...#####.#####","#####.######...#..#..o....#..#...o..#..#...#####.#####","#####.######...####.......####......####...#####d#####","#####.######...............................#####.#####","#####.######...............................#####.#####","##.......###..D.........................D..##.......##","##.......###.........n.....................##.......##","##.......###...........wwww.wwww...........##..b....##","##.......###...........w.......w...........##.......##","##..Pb....d............d.......w...........d........##","##.......###.......o...w..b.B..d....o......##.......##","##.......###...........w.......w...........##.......##","##.......###...........wwww.wwww...........##.....X.##","##.......###...............................##.......##","##.......###..D...................h.....D..##.......##","#####.######...............................#####.#####","#####.######...............................#####.#####","#####.######...####.......####......####...#####d#####","#####.######...#..#.......#..#......#..#...#####.#####","#####.######...#..#..o....#..#...o..#..#...#####.#####","#####.######...####.......####......####...#####.#####","#####.......................u....................#####","############.b...........................b.###########","############...............................###########","######################################################","######################################################","######################################################"]},
+        "34": {"name":"Broadcast Tower","rows":["######################################################","######################################################","######################################################","##############...........#####...........#############","##.........###..D........#####.........D.#############","##.........###...........#####........b..#############","##..Pb.....###......n....#####...........#############","##..........d..............d....................######","##.........###.....o.....#####.....h.....######.######","##.........###...........#####...........######.######","##.........###...........#####...........######.######","##.........###..b........#####...........######.######","##.........###...........................######.######","######.#######...........................######.######","######.###########.##...www.www...##.##########.######","######.###########.##...w.....w...##.##########.######","######.###########d##.........w...##d##########.######","######.###########.##...w..b......##.##########.######","######.###########.##...w.....w...##.##########.######","######.###########.##...www.www...##.##########.######","######.#######...........................######.######","######.#######...........................###........##","######.#######...........#####........b..###........##","######.#######...........#####...........###..b.....##","######.#######...........#####...........###........##","######.#######...........#####.....o.....###........##","######.....................d..............d.........##","##############......r....#####.....s.....###........##","##############..b........#####...........###......X.##","##############..D........#####.........D.###........##","##############...........#####...........###........##","######################################################","######################################################","######################################################"]},
+        "35": {"name":"Seeker's Hangar","rows":["############################################################","############################################################","##############................................##############","##############................................##############","##############..D.....b....................D..##############","#####..................................................#####","#####.########................................########.#####","#####.########................................########.#####","#####.###########.############d###########.###########.#####","#####.###########.############.###########.###########d#####","#####.########................................########.#####","#####.########.b............................b.########.#####","#####.########................................########.#####","#####.########...#######.............#######..########.#####","##........####................................####........##","##........####............www.wwww............####........##","##........####............w......w............####........##","##........####......h.....w......w............####........##","##..Pb.....d..........o......b...w...o.....H....d.......X.##","##........####............w...B...............####........##","##........####............w......w.....h......####........##","##........####............w......w............####........##","##........####............wwww.www............####........##","##........####................................####........##","#####.########...#######.............#######..########.#####","#####.########................................########.#####","#####.########.b............................b.########.#####","#####.########................................########.#####","#####.###########.############d###########.###########d#####","#####.###########.############.###########.###########.#####","#####.########................................########.#####","#####.########................................########.#####","#####.########................................########.#####","#####...........D.....................b....D...........#####","##############................................##############","##############................................##############","############################################################","############################################################"]},
+        "36": {"name":"Embassy Wing","rows":["########################################################","########################################################","###########..........#............#..........###########","###########...D......#............#.......D..###########","###########..b.......#............#..........###########","#####................#............#................#####","#####.#####...........................h......#####.#####","#####.#####..........#............#..........#####.#####","#####.#####..........#............#..........#####.#####","#####.#####..........#............#..........#####.#####","#####.#####..........#............#..........#####.#####","#####.#####..........#............#..........#####.#####","##.......####ww#d###########d##ww#######d######.......##","##.......##..................................##.......##","##.......##..................................##..b....##","##.......##..b..............b................##.......##","##..Pb...d........n...o...t..................d........##","##.......##.......................o..........##.......##","##.......##...............................b..##.....X.##","##.......##..................................##.......##","##.......##..................................##.......##","##.......#######d#######ww##d###########d#ww###.......##","#####.#####..........#............#..........#####.#####","#####.#####..........#............#..........#####.#####","#####.#####..........#............#..........#####.#####","#####.#####..........#............#..........#####.#####","#####.#####..........#............#..........#####.#####","#####.#####.................r................#####.#####","#####................#............#................#####","###########..........#............#.......b..###########","###########...D......#............#.......D..###########","###########..........#............#..........###########","########################################################","########################################################"]},
+        "37": {"name":"Mirror Hall","rows":["########################################################","########################################################","########################################################","############................................############","############...D.........................D..############","#####............w.....w.........w.....w...........#####","#####.######.....w.....w.........w.....w....######.#####","#####.######.....w.....w.........w.....w....######.#####","#####.######.....w.....w....#....w.....w....######.#####","#####.######.....w..r..w....#....w..t..w....######d#####","#####.######..b..w.....w....#....w.....w.b..######.#####","#####.######.....w.....w....#....w.....w....######.#####","##.......###.....w.....w....#....w.....w....###.......##","##.......###.....w.....w....#....w.....w....###.......##","##.......###................#...............###..b....##","##.......###................#...............###.......##","##..Pb....d.........o.....b..................d........##","##.......###........................o.......###.......##","##.......###................#...............###.....X.##","##.......###................#...............###.......##","##.......###.....w.....w....#....w.....w....###.......##","##.......###.....w.....w....#....w.....w....###.......##","#####.######.....w.....w....#....w.....w....######.#####","#####.######.....w.....w....#....w.....w....######.#####","#####.######..b..w..n..w....#....w..h..w.b..######d#####","#####.######.....w.....w....#....w.....w....######.#####","#####.######.....w.....w.........w.....w....######.#####","#####.######.....w.....w.........w.....w....######.#####","#####............w.....w.........w.....w...........#####","############...D.........................D..############","############................................############","########################################################","########################################################","########################################################"]},
+        "38": {"name":"Cold Storage","rows":["########################################################","########################################################","########################################################","############.........###.........###.........###########","############....D....###.........###....D....###########","#####..........b.....###.........###...............#####","#####.######.........###....h....###.........#####.#####","#####.######.........###.........###.........#####.#####","#####.######.........###.........###.........#####.#####","#####.######.........###.........###.........#####.#####","#####.##########d###########d###########d#########.#####","#####.##########.###########.###########.#########.#####","##.......##..................................##.......##","##.......##..................................##.......##","##.......##..b.....w............n..w.........##..b....##","##.......##..................................##.......##","##..Pb...d............t....o.................d........##","##.......##..................................##.......##","##.......##..................................##.....X.##","##.......##........w...............w....s.b..##.......##","##.......##..................................##.......##","##.......##..................................##.......##","#####.##########.###########.###########.#########.#####","#####.##########d###########d###########d#########.#####","#####.######.........###.........###.........#####.#####","#####.######.........###.........###.........#####.#####","#####.######.........###.........###.........#####.#####","#####.######.........###....B....###.........#####.#####","#####................###.........###....b..........#####","############....D....###.........###....D....###########","############.........###.........###.........###########","########################################################","########################################################","########################################################"]},
+        "39": {"name":"Metro Exchange","rows":["########################################################","########################################################","########################################################","############.............######.............############","############...b......D..######..D......b...############","############.............######.............############","############.............######..h..........############","#####......................d.......................#####","#####.######..o..........######..........o..######.#####","#####.######.............######.............######.#####","#####.######.............######.............######.#####","#####.######.............######.............######.#####","#####.######................................######.#####","##.......########.#..................#.########.......##","##.......########.#..t...............#.########.......##","##.......########.#.....wwwwwwww.....#.########..b....##","##.......########.#.....w......w.....#.########.......##","##..Pb....d................b...w.............d........##","##.......########.#.....w............#.########.......##","##.......########.#.....w......w.....#.########.....X.##","##.......########.#.....wwwwwwww.....#.########.......##","##.......########.#................n.#.########.......##","##.......########.#..................#.########.......##","#####.######................................######.#####","#####.######.............######.............######.#####","#####.######.............######.............######.#####","#####.######.............######.............######.#####","#####.........o............d.............o.........#####","############.............######.............############","############..........m..######.............############","############.............######.............############","############...b......D..######..D......b...############","############.............######.............############","########################################################","########################################################","########################################################"]},
+        "40": {"name":"Deadeye's Spire","rows":["############################################################","############################################################","##############................................##############","##############................................##############","##############..D.....b....................D..##############","#####..................................................#####","#####.########................................########.#####","#####.########................................########.#####","#####.###########.############d###########.###########.#####","#####.###########.############.###########.###########d#####","#####.########................................########.#####","#####.########.b............................b.########.#####","#####.########.........n......................########.#####","#####.########.....#.....#.........#.....#....########.#####","##........####................................####........##","##........####................................####........##","##........####........o....ww.www.............####........##","##........####.............w....w.............####........##","##..Pb.....d.................b..w..........N....d.......X.##","##........####.....#.....#.w..B....#.....#....####........##","##........####.............w....w.............####........##","##........####.............www.ww.............####........##","##........####........................o.......####........##","##........####................................####........##","#####.########................................########.#####","#####.########.....#.....#.........#.n...#....########.#####","#####.########.b............................b.########.#####","#####.########................................########.#####","#####.###########.############d###########.###########d#####","#####.###########.############.###########.###########.#####","#####.########................................########.#####","#####.########................................########.#####","#####.########................................########.#####","#####...........D.....................b....D...........#####","##############................................##############","##############................................##############","############################################################","############################################################"]},
+        "41": {"name":"Munitions Depot","rows":["########################################################","########################################################","############..........#..........#..........############","############..........#..........#..........############","############...D......#..........#.......D..############","#####.......................h......................#####","#####.######..........#..........#..........######.#####","#####.######..........#..........#..........######.#####","#####.######..........#..........#..........######.#####","#####.######..........#..........#..........######.#####","#####.###########.##########d##########.##########.#####","#####.###########.##########.##########.##########.#####","#####.######...........ww...................######.#####","##.......###.b..............b...............###.......##","##.......###................................###.......##","##.......###....#####...............#####...###..b....##","##.......###...............###.....n........###.......##","##..Pb....d.........t.o....#.#...............d........##","##.......###...............#.#....o.........###.......##","##.......###...............###..............###.....X.##","##.......###....#####...............#####...###.......##","##.......###................................###.......##","##.......###................b.............b.###.......##","#####.######....................ww..........######.#####","#####.###########.##########d##########.##########.#####","#####.###########.##########.##########.##########.#####","#####.######..........#..........#..........######.#####","#####.######..........#..........#..........######.#####","#####.######..........#..........#..........######.#####","#####.............r....................s...........#####","############..........#..........#..........############","############...D......#..........#.......D..############","############..........#..........#..........############","############..........#..........#..........############","########################################################","########################################################"]},
+        "42": {"name":"Blast Doors","rows":["########################################################","########################################################","########################################################","########################################################","##########........#........#........#.........##########","##########.b...D..#........#.b...D..#.........##########","#####.............#........w........#...............####","#####.####........#........#........#.........#####.####","#####.####........d........#....m...#.........#####.####","#####.####........#........#........d.........#####.####","#####.####........#........#........#....h....#####.####","#####.####........#....o...#........#.........#####.####","#####.####........#........#........#.........#####.####","##......##..####..#........d..####..#.........##......##","##......##........#....u...#........#.........##......##","##......##........#........#........#.........##..b...##","##......##........#........#........#.........##......##","##..Pb..d.....o...#..####..#....o...#..wwwww..d.......##","##......##........d........#........d.........##......##","##......##........#........#........#.........##....X.##","##......##........#........#........#.........##......##","##......##........#........#........#.........##......##","##......##..####..#........#..####..#.........##......##","#####.####........#........d........#.........#####.####","#####.####........#........#........#....o....#####.####","#####.####....t...#....n...#........#.........#####.####","#####.####........#........#........d.........#####.####","#####.####........#........#........#.........#####.####","#####.####........d........#........#.........#####.####","#####.............#.b......w........#.b.............####","##########........#.....D..#........#......D..##########","##########........#........#........#.........##########","########################################################","########################################################","########################################################","########################################################"]},
+        "43": {"name":"Bunker Seven","rows":["########################################################","########################################################","########################################################","############................................############","############.......D................D.......############","#####.........b..........................b.........#####","#####.######................................######.#####","#####.######.....##########d###########.....######.#####","#####.######.....#....................#.....######.#####","#####.######.....#....................#.....######d#####","#####.######.....#.........h..........#.....######.#####","#####.######.....#..o..............o..#.....######.#####","#####.######.....#....................#.....######.#####","##.......###.....#....................#.....###.......##","##.......###.....#......wwwdwwww......#.....###.......##","##.......###.....#......w......w......#.....###..b....##","##.......###.....#......w......w......#.....###.......##","##..Pb....d......d..t......b...w...n..d..m...d........##","##.......###.....#......w...B.........#.....###.......##","##.......###.....#......w......w......#.....###.....X.##","##.......###.....#......w......w......#.....###.......##","##.......###.....#......wwwwdwww......#.....###.......##","##.......###.....#....................#.....###.......##","#####.######.....#....................#.....######.#####","#####.######.....#..o..............o..#.....######.#####","#####.######.....#..........r.........#.....######.#####","#####.######.....#....................#.....######d#####","#####.######.....#....................#.....######.#####","#####.######.....###########d##########.....######.#####","#####.######................................######.#####","#####.........b..........................b.........#####","############.......D................D.......############","############................................############","########################################################","########################################################","########################################################"]},
+        "44": {"name":"Fuel Refinery","rows":["########################################################","########################################################","########################################################","############................................############","############..........D...........D.......b.############","#####..............................................#####","#####.######...#####......#####......#####..######.#####","#####.######...#####......#####......#####..######.#####","#####.######...#####......#####..e...#####..######.#####","#####.######...#####......#####......#####..######d#####","#####.######...#####......#####......#####..######.#####","#####.######..........o...........o.........######.#####","#####.######................................######.#####","##.......###................................###.......##","##.......###.b..............b......n........###.......##","##.......###................................###..b....##","##.......###................................###.......##","##..Pb....d......wwwwwww.........wwwwwww.....d........##","##.......###................................###.......##","##.......###........t.......................###.....X.##","##.......###................h...............###.......##","##.......###..............................b.###.......##","##.......###................................###.......##","#####.######................................######.#####","#####.######..........o...........o.........######.#####","#####.######...#####......#####......#####..######.#####","#####.######...#####......#####......#####..######d#####","#####.######...#####..s...#####......#####..######.#####","#####.######...#####......#####......#####..######.#####","#####.######...#####......#####......#####..######.#####","#####..............................................#####","############.b........D...........D.........############","############................................############","########################################################","########################################################","########################################################"]},
+        "45": {"name":"Demolition Pit","rows":["##############################################################","##############################################################","##############..................................##############","##############..................................##############","##############..D.....b......................D..##############","#####....................................................#####","#####.########..................................########.#####","#####.########..................................########.#####","#####.###########.#############d############.###########.#####","#####.###########.#############.############.###########d#####","#####.########..................................########.#####","#####.########.b..............................b.########.#####","#####.########..................................########.#####","#####.########....#####................#####....########.#####","##........####....#........................#....####........##","##........####....#......w.###.####.w......#....####........##","##........####....#........#......#........#....####........##","##........####.......t.....#......#.............####........##","##..Pb.....d...........o......b...#...o......T....d.......X.##","##........####.............#...B................####........##","##........####.............#......#.....t.......####........##","##........####....#........#......#........#....####........##","##........####....#......w.####.###.w......#....####........##","##........####....#........................#....####........##","#####.########....#####................#####....########.#####","#####.########..................................########.#####","#####.########.b..............................b.########.#####","#####.########..................................########.#####","#####.###########.#############d############.###########d#####","#####.###########.#############.############.###########.#####","#####.########..................................########.#####","#####.########..................................########.#####","#####.########..................................########.#####","#####...........D.......................b....D...........#####","##############..................................##############","##############..................................##############","##############################################################","##############################################################"]},
+        "46": {"name":"Security Core","rows":["##########################################################","##########################################################","##########################################################","############..................................############","############.......D..................D.......############","#####........b..............................b........#####","#####.######....wwwwwwwwwwwwdwwwwwwwwwwwww....######.#####","#####.######....w........................w....######.#####","#####.######....w...........h............w....######.#####","#####.######....w........................w....######.#####","#####.######....w........................w....######.#####","#####.######....w.....######d#######.....w....######.#####","#####.######....w.....#............#.....w....######.#####","##.......###....w.....#............#.....w....###.......##","##.......###....w.....#............#.....w....###.......##","##.......###....w.....#...o........#.....w....###..b....##","##.......###....w.....#.........m..#.....w....###.......##","##..Pb....d.....d..t..d.....b......d..n..d.....d........##","##.......###....w.....#............#.....w....###.......##","##.......###....w.....#............#.....w....###.....X.##","##.......###....w.....#........o...#.....w....###.......##","##.......###....w.....#............#.....w....###.......##","##.......###....w.....#............#.....w....###.......##","#####.######....w.....#............#.....w....######.#####","#####.######....w.....#######d######.....w....######.#####","#####.######....w........................w....######.#####","#####.######....w........................w....######.#####","#####.######....w............r...........w....######.#####","#####.######....w........................w....######.#####","#####.######....wwwwwwwwwwwwwdwwwwwwwwwwww....######.#####","#####........b..............................b........#####","############.......D..................D.......############","############..................................############","##########################################################","##########################################################","##########################################################"]},
+        "47": {"name":"Executive Lift","rows":["##########################################################","##########################################################","##########################################################","############..................................############","############..D............................D..############","#####................................................#####","#####.######..................................######.#####","#####.######.................B................######.#####","#####.######....#........................#....######.#####","#####.######..................................######d#####","#####.######..................................######.#####","#####.######..........wwwwwwdwwwwwww..........######.#####","#####.######..b.......w............w.......b..######.#####","##.......###..........w.o........o.w..........###.......##","##.......###..........w............w..........###.......##","##.......###..........w............w..........###..b....##","##.......###..........w....####....w..........###.......##","##..Pb....d........n..d..b.#..#..s.d..t...e....d........##","##.......###..........w....#..#....w..........###.......##","##.......###..........w....####....w..........###.....X.##","##.......###..........w............w..........###.......##","##.......###..........w............w..........###.......##","##.......###..........w.o........o.w..........###.......##","#####.######..b.......w............w.......b..######.#####","#####.######..........wwwwwwwdwwwwww..........######.#####","#####.######..................................######.#####","#####.######..................................######d#####","#####.######....#........................#....######.#####","#####.######.................h................######.#####","#####.######..................................######.#####","#####................................................#####","############..D............................D..############","############..................................############","##########################################################","##########################################################","##########################################################"]},
+        "48": {"name":"Glass Citadel","rows":["##########################################################","##########################################################","##########################################################","############.....w.....w.....w.....w.....w....############","############..D..w.....w.....w..D..w.....w....############","#####............w.....w.....w.....w.....w...........#####","#####.######.....w.....w..b..d.....w..b..w....######.#####","#####.######.....d.....w.....w.....w.....d....######.#####","#####.######.....w..r..w.....w.....w.....w....######.#####","#####.######.....w.....w.....w.....w.....w....######.#####","#####.######.....w.....w.....w.....w.....w....######.#####","#####.######.....w.....w.....w.....w.....w....######.#####","#####.######.....w.....d.....w.....d..h..w....######.#####","##.......###.....w.....w.....w.....w.....w....###.......##","##.......###.....w.....w..n..w.....w.....w....###.......##","##.......###.....w..o..w.....w..o..w.....w....###.......##","##.......###.....w.....w.....w.....w.....w....###.......##","##..Pb....d...b..w.....w.....d.....w.....w.b...d........##","##.......###.....d.....w.....w.....w.....d....###.......##","##.......###.....w.....w.....w.....w.....w....###.....X.##","##.......###.....w.....w..o..w.....w..o..w....###.......##","##.......###.....w.....w.....w.....w.....w....###.......##","##.......###.....w.....w.....w..t..w.....w....###.......##","#####.######.....w.....w.....w.....w.....w....######.#####","#####.######.....w.....d.....w.....d.....w.m..######.#####","#####.######.....w.....w.....w.....w.....w....######.#####","#####.######.....w.....w.....w.....w.....w....######.#####","#####.######.....w.....w.....w.....w.....w....######.#####","#####.######.....d..b..w.....w..b..w.....d....######.#####","#####.######.....w.....w.....d.....w.....w....######.#####","#####............w.....w.....w.....w.....w...........#####","############.....w.....w..D..w.....w.....w.D..############","############.....w.....w.....w.....w.....w....############","##########################################################","##########################################################","##########################################################"]},
+        "49": {"name":"Command Bridge","rows":["##########################################################","##########################################################","############..................................############","############..................................############","############...D..........................D...############","#####................................................#####","#####.######..................................######.#####","#####.######..................................######.#####","#####.###########.###########d###########.##########.#####","#####.###########.###########.###########.##########.#####","#####.######..................................######.#####","#####.######.................w................######.#####","#####.######....###..........w.........###....######.#####","##.......###....#.#....n.....d.....h...#.#....###.......##","##.......###..b.###..........w.........###.b..###.......##","##.......###.................w................###..b....##","##.......###.................w................###.......##","##..Pb....d............o..b..w..b.o.......B.m..d........##","##.......###.................d................###.......##","##.......###.................w................###.....X.##","##.......###.................w................###.......##","##.......###..b.###..........w.........###.b..###.......##","##.......###....#.#....t.....d.....r...#.#....###.......##","#####.######....###..........w.........###....######.#####","#####.######.................w................######.#####","#####.######..................................######.#####","#####.###########.###########d###########.##########.#####","#####.###########.###########.###########.##########.#####","#####.######..................................######.#####","#####.######..................................######.#####","#####.######..................................######.#####","#####..........D..........................D..........#####","############..................................############","############..................................############","##########################################################","##########################################################"]},
+        "50": {"name":"The Director's Citadel","rows":["################################################################","################################################################","##############............############............##############","##############............##........##............##############","##############..D.b.......##........##.......b.D..##############","#####......................................................#####","#####.########............##........##............########.#####","#####.########............##........##............########.#####","#####.########............######.#####............########.#####","#####.##############.###########d##########.##############.#####","#####.##############.###########.##########.##############d#####","#####.########....................................########.#####","#####.########.b................................b.########.#####","#####.########....................................########.#####","#####.########.....###....................###.....########.#####","##........####.....###....................###.....####........##","##........####.............wwww.wwwww.............####........##","##........####.............w........w.............####........##","##........####.............w.b......w.............####........##","##..Pb.....d............o...........w..o............d.......X.##","##........####.............w....3.................####........##","##........####.............w......b.w.............####........##","##........####.............w........w.............####........##","##........####.............wwwww.wwww.............####........##","##........####.....###....................###.....####........##","#####.########.....###....................###.....########.#####","#####.########....................................########.#####","#####.########.b................................b.########.#####","#####.########....................................########.#####","#####.##############.###########d##########.##############d#####","#####.##############.###########.##########.##############.#####","#####.########............######.#####............########.#####","#####.########............##........##............########.#####","#####.########............##........##............########.#####","#####......................................................#####","##############..D.b.......##....B...##.......b.D..##############","##############............##........##............##############","##############............############............##############","################################################################","################################################################"]}
       };
-      const BOSS_LEVELS = { 10: 'boss1', 20: 'boss2', 30: 'boss3' };
+      const BOSS_LEVELS = {
+        5:  'mb_guard',
+        10: 'mb_elite',
+        15: 'mb_burst',
+        20: 'mb_shotgun',
+        25: 'mb_ricochet',
+        30: 'mb_melee',
+        35: 'mb_homing',
+        40: 'mb_sniper',
+        45: 'mb_grenade',
+        50: 'boss3'
+      };
       const campaignPanel = document.getElementById('campaignPanel');
       const campGrid = document.getElementById('campGrid');
       const campTitle = document.getElementById('campTitle');
@@ -8879,7 +8698,18 @@
         };
       }
 
-      const LEVEL_NAMES = ["Front Door", "Back Alley", "Loading Dock", "Night Market", "Glass House", "Rooftop Run", "Subway Tunnels", "Casino Floor", "Warehouse Nine", "Juggernaut's Yard", "Clock Tower", "Bank Lobby", "Greenhouse", "Observatory", "Crossfire Hall", "Museum Wing", "Harbor Docks", "Penthouse", "Server Farm", "Queen's Gallery", "Sewer Maze", "Jewelry Row", "Skybridge", "Wine Cellar", "The Gauntlet", "Armory", "Control Room", "Vault Corridor", "Last Elevator", "The Director's Vault"];
+      const LEVEL_NAMES = [
+        "Front Door", "Back Alley", "Loading Dock", "Night Market", "Warden's Courtyard",
+        "Rooftop Run", "Subway Tunnels", "Casino Floor", "Warehouse Nine", "Striker's Atrium",
+        "Clock Tower", "Bank Lobby", "Greenhouse", "Observatory", "Volley Gallery",
+        "Museum Wing", "Harbor Docks", "Penthouse", "Server Farm", "Breacher's Vault",
+        "Sewer Maze", "Jewelry Row", "Skybridge", "Wine Cellar", "Prism Sanctum",
+        "Armory", "Control Room", "Vault Corridor", "Iron Foundry", "Reaper's Arena",
+        "Neon Arcade", "Rail Yard", "Power Substation", "Broadcast Tower", "Seeker's Hangar",
+        "Embassy Wing", "Mirror Hall", "Cold Storage", "Metro Exchange", "Deadeye's Spire",
+        "Munitions Depot", "Blast Doors", "Bunker Seven", "Fuel Refinery", "Demolition Pit",
+        "Security Core", "Executive Lift", "Glass Citadel", "Command Bridge", "The Director's Citadel"
+      ];
       function levelNameEN(n) { return (customLevels && customLevels[n - 1] && customLevels[n - 1].name) || LEVEL_NAMES[n - 1] || ('Level ' + n); }
       function campaignLevelName(n) {
         return T(levelNameEN(n));
@@ -8888,11 +8718,12 @@
       function campaignIntro(n) {
         const bossKind = BOSS_LEVELS[n];
         if (bossKind === 'boss3') {
-          return `Level ${n}/${CAMPAIGN_SIZE} - BOSS: THE DIRECTOR! He fights alone, but he is huge and has many attacks. Every hit you land summons 1, 2, 3, 4, 5 guard points of minions - normal guards cost 1, special guards (elite, burst, shotgun, ricochet, melee) cost 2 - each dies to one stab. 6 HP: stab him from behind while he is rooted.`;
+          return `Level ${n}/${CAMPAIGN_SIZE} - FINAL BOSS: THE DIRECTOR! 6 HP. When damaged, he activates his shield and summons scattered minions guarding pickups — collect ALL pickups to shatter the shield and strike again!`;
         }
         if (bossKind) {
           const b = GUARD_KINDS[bossKind];
-          return `Level ${n}/${CAMPAIGN_SIZE} - BOSS: ${b.title}! It has ${b.hp} HP: stab it from behind while it is rooted after an attack. Every hit you land calls in smaller copies of it (1 per HP lost) that die to one stab. Extra guards patrol this level. EXIT stays locked until it falls.`;
+          const unit = b.baseKind || 'guard';
+          return `Level ${n}/${CAMPAIGN_SIZE} - MINI-BOSS: ${b.title} (${unit.toUpperCase()} class, ${b.hp} HP)! Backstab when open. On hit, it shields up and summons ${unit} minions that scatter pickups across the map — collect them all to break the shield!`;
         }
         return `Level ${n}/${CAMPAIGN_SIZE} - ${levelNameEN(n)}. Collect every diamond (big ones count x3 but set off an alarm), then reach the EXIT.`;
       }
@@ -8900,7 +8731,7 @@
       function loadHandmadeLevel(def) {
         setWorld(Math.max(40, ...def.rows.map(r => r.length)), Math.max(26, def.rows.length));
         const g = new Uint8Array(COLS * ROWS).fill(WALL);
-        const kinds = { e: 'elite', u: 'burst', s: 'shotgun', r: 'ricochet', m: 'melee', h: 'homing', n: 'sniper', t: 'grenade', '1': 'boss1', '2': 'boss2', '3': 'boss3' };
+        const kinds = { e: 'elite', u: 'burst', s: 'shotgun', r: 'ricochet', m: 'melee', h: 'homing', n: 'sniper', t: 'grenade', '1': 'boss1', '2': 'boss2', '3': 'boss3', W: 'mb_guard', E: 'mb_elite', U: 'mb_burst', S: 'mb_shotgun', R: 'mb_ricochet', M: 'mb_melee', H: 'mb_homing', N: 'mb_sniper', T: 'mb_grenade' };
         guardStarts = [];
         pickupStarts = [];
         for (let y = 0; y < ROWS; y++) {
@@ -8955,6 +8786,24 @@
         const savedRandom = Math.random;
         Math.random = mulberry32(900100 + n * 7717);
         try { generateSmartMap(opts); } finally { Math.random = savedRandom; }
+        const bk = BOSS_LEVELS[n];
+        if (bk) {
+          let bx = Math.floor(COLS / 2), by = Math.floor(ROWS / 2);
+          let bestD = -1;
+          for (let y = 2; y < ROWS - 2; y++) {
+            for (let x = 2; x < COLS - 2; x++) {
+              if (!isGuardWalkable(x, y)) continue;
+              const d = Math.hypot(x - playerStart.x, y - playerStart.y);
+              if (d > bestD && d >= 10) { bestD = d; bx = x; by = y; }
+            }
+          }
+          if (bk === 'boss3') {
+            guardStarts = [{ x: bx, y: by, kind: 'boss3' }];
+          } else {
+            guardStarts.push({ x: bx, y: by, kind: bk });
+          }
+          resetRun();
+        }
         if (n === 17) {
           // Strictly enforce 2 normal guards + 2 special guards on Level 17
           const pool = kindPool.length ? kindPool : ['elite', 'burst', 'shotgun'];
@@ -9074,7 +8923,7 @@
         campaign.unlocked = Math.max(campaign.unlocked, Math.min(CAMPAIGN_SIZE, n + 1));
         saveCampaignProgress();
         refreshCampaignUI();
-        if (n >= CAMPAIGN_SIZE) setStatus('CAMPAIGN COMPLETE! You beat THE DIRECTOR and escaped the vault. Press R to replay level 30.');
+        if (n >= CAMPAIGN_SIZE) setStatus('CAMPAIGN COMPLETE! You beat THE DIRECTOR and escaped the vault. Press R to replay level 50.');
         else setStatus(`Level ${n} cleared! Press N or click "Next level" to continue.`);
       }
 
@@ -9267,7 +9116,7 @@
       chkCampFast.addEventListener('change', () => { campaign.fast = chkCampFast.checked && codeOK; if (campaign.active && mode === 'play') { autoPlay = autoAllowed(campaign.level); resetRun(); } });
       refreshFast();
       // ---------------- Campaign editor (needs the code) ----------------
-      const CUSTOM_KEY = 'heistCustomCampV1', DEFAULT_BOSS = { 10: 'boss1', 20: 'boss2', 30: 'boss3' };
+      const CUSTOM_KEY = 'heistCustomCampV1', DEFAULT_BOSS = { 5: 'mb_guard', 10: 'mb_elite', 15: 'mb_burst', 20: 'mb_shotgun', 25: 'mb_ricochet', 30: 'mb_melee', 35: 'mb_homing', 40: 'mb_sniper', 45: 'mb_grenade', 50: 'boss3' };
       const KIND_CH = { elite: 'e', burst: 'u', shotgun: 's', ricochet: 'r', melee: 'm', homing: 'h', sniper: 'n', grenade: 't', boss1: '1', boss2: '2', boss3: '3' };
       function stateRows() {
         const r = [];
@@ -9282,7 +9131,7 @@
         if (customLevels) {
           CAMPAIGN_SIZE = customLevels.length;
           customLevels.forEach((l, i) => { const m = l.rows.join('').match(/[123]/); if (m) BOSS_LEVELS[i + 1] = 'boss' + m[0]; });
-        } else { CAMPAIGN_SIZE = 30; Object.assign(BOSS_LEVELS, DEFAULT_BOSS); }
+        } else { CAMPAIGN_SIZE = 50; Object.assign(BOSS_LEVELS, DEFAULT_BOSS); }
         campaign.unlocked = Math.max(1, Math.min(CAMPAIGN_SIZE, campaign.unlocked));
         if (save) { try { if (customLevels) localStorage.setItem(CUSTOM_KEY, JSON.stringify(customLevels)); else localStorage.removeItem(CUSTOM_KEY); } catch (e) {} saveCampaignProgress(); }
         refreshCampaignUI(); refreshMainMenu();
