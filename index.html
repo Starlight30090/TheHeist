@@ -294,6 +294,13 @@
     #edSideR label{display:flex;flex-direction:column;align-items:center;gap:2px}
     .edSep{font-size:9px;color:#8d9ab3;text-align:center;margin-top:4px}
   </style>
+<style id="copyable-fix">
+  .copyable, .copyable * { -webkit-user-select: text !important; user-select: text !important; -webkit-touch-callout: default !important; }
+  #mapIOText { -webkit-user-modify: read-only; }
+  #mapIO > div { max-height: 92dvh; overflow: auto; -webkit-overflow-scrolling: touch; }
+  #mapIO button { min-height: 36px; }
+  #mapIOText::selection, .copyable ::selection { background: #3da37d; color: #fff; }
+</style>
 </head>
 <body>
   <div id="mainMenu">
@@ -313,7 +320,7 @@
       </div>
       <button id="mmLang" class="mmBtn" type="button">Language: English</button>
       <div id="mmHow" class="mmHow">
-        <b>Goal:</b> grab every diamond, then reach the green EXIT. Mini-Bosses appear every 5 levels (5â45) and THE DIRECTOR awaits on Level 50 â all lock the exit until defeated.<br>
+        <b>Goal:</b> grab every diamond, then reach the green EXIT. Mini-Bosses appear every 5 levels (5–45) and THE DIRECTOR awaits on Level 50 — all lock the exit until defeated.<br>
         <kbd>WASD</kbd> / arrows to move. Walk up <b>behind</b> a guard to stab and stun it. Hits from the front alert it.<br>
         <kbd>Q</kbd> decoy hologram &nbsp; <kbd>E</kbd> sound maker &nbsp; <kbd>R</kbd> restart &nbsp; <kbd>Esc</kbd> menu<br>
         Hide in bushes, avoid the vision cones, and watch the DETECTION meter.
@@ -395,10 +402,10 @@
     <button id="btnExportMap" title="Copy this map to the clipboard" class="px-3 py-1 rounded-md text-xs font-semibold bg-[#1e2e55] border border-[#4a72d8] text-[#dfe8ff] hover:bg-[#27396a] transition">Export map</button>
     <button id="btnImportMap" title="Load a map from the clipboard" class="px-3 py-1 rounded-md text-xs font-semibold bg-[#1e2e55] border border-[#4a72d8] text-[#dfe8ff] hover:bg-[#27396a] transition">Import map</button>
   </div>
-  <div id="mapIO" style="display:none;position:fixed;inset:0;z-index:70;background:rgba(5,8,14,.8);align-items:center;justify-content:center;padding:12px">
+  <div id="mapIO" class="copyable" style="display:none;position:fixed;inset:0;z-index:70;background:rgba(5,8,14,.8);align-items:center;justify-content:center;padding:12px;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default;touch-action:pan-y;overscroll-behavior:contain">
     <div style="width:100%;max-width:560px;background:#141b29;border:1px solid #3b4a72;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px">
       <strong id="mapIOTitle" style="color:#ffe3a0;letter-spacing:.08em">Map data</strong>
-      <textarea id="mapIOText" spellcheck="false" style="width:100%;height:220px;background:#0d121c;color:#dfe8ff;border:1px solid #34405c;border-radius:8px;padding:8px;font:11px/1.3 ui-monospace,Menlo,Consolas,monospace;resize:vertical"></textarea>
+      <textarea id="mapIOText" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" inputmode="text" style="width:100%;height:220px;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default;touch-action:pan-y;font-size:16px;background:#0d121c;color:#dfe8ff;border:1px solid #34405c;border-radius:8px;padding:8px;font:11px/1.3 ui-monospace,Menlo,Consolas,monospace;resize:vertical"></textarea>
       <div id="mapIOMsg" style="font-size:12px;color:#9fb0cf;min-height:16px"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
         <button id="mapIOCopy" class="px-3 py-1 rounded-md text-xs font-semibold bg-[#1e2638] border border-[#34405c]">Copy</button>
@@ -762,7 +769,7 @@
       };
 
       // =========================================================================
-      // Language: English / Tiáº¿ng Viá»t
+      // Language: English / Tiếng Việt
       // =========================================================================
       const LANG_KEY = 'heistLang';
       let lang = 'en';
@@ -3105,11 +3112,11 @@
         styleName,
       };
     }
-        return { generate: generateSmartMap, TILE };
+        return { generate: generateSmartMap, TILE, STYLE_NAMES: Object.keys(STYLES), ENV_NAMES: Object.keys(ENVIRONMENTS), STYLE_DESC: {"balanced": "Even mix of walls, glass, and interior rooms. A safe all-round layout.", "open": "Long hallways and wide sightlines. Fewer interior walls, more places to be seen.", "tight": "Lots of small rooms and close corridors. Short sightlines and many corners.", "grand": "Large open spaces with long halls. Feels like a big estate.", "fortress": "Dense nested rooms with little glass. Hard to see into or reach.", "cover": "Many interior walls to hide behind. Good for sneaking.", "empty": "Few interior walls. Mostly open floor with short halls.", "windows": "Lots of glass. Much of the map is see-through.", "chaos": "Mixed scatter of walls, glass, holes, and bushes. Unpredictable.", "rubble": "Broken walls scattered across the floor. Blocks paths in odd places.", "pitted": "Holes scattered through the floor. Watch your footing.", "overgrown": "Bushes scattered across the map. Good cover, slower routes.", "shattered": "Broken glass and patches of missing floor.", "scramble": "Open and closed exits mixed together. Routes are hard to predict.", "boulevard": "Long straight avenues. Very direct, easy-to-read routes.", "narrow": "Single-width corridors. Forces you through tight paths.", "arena": "One big central space with a few interior walls. Lots of open ground.", "gallery": "Many glass walls and long halls. Lots of sightlines.", "hive": "Many small connected cells. Dense and maze-like."}, ENV_DESC: {"standard": "Default. Bushes along the edges, ordinary walls and some glass.", "lab": "Dense bushes in small clumps spread across the floor.", "ceiling": "Outer walls are open holes. Only the inner rooms keep their walls.", "uniform": "Maze of corridors with no rooms.", "office": "Outer and divider walls are glass.", "bunker": "Solid walls with very few bushes.", "ruins": "Bushes, with some walls collapsed into holes.", "jungle": "Thick bush clumps spread across the floor.", "greenhouse": "Glass walls with bush clumps between them.", "warehouse": "No bushes. Extra cover blocks instead.", "sinkhole": "Most outer walls collapse into holes.", "garden": "Bush clumps with open paths between them.", "glassmaze": "Maze with glass walls.", "voidmaze": "Maze where the outer walls are holes.", "hedge": "Maze lined with thick bush clumps.", "prison": "Solid maze with no bushes.", "museum": "Glass interior blocks, extra cover, few bushes.", "void": "Walls open into holes. Interior blocks are holes too.", "swamp": "Bush clumps with scattered rubble.", "crystal": "Glass everywhere, with some rubble.", "construction": "Some rubble and extra cover blocks.", "library": "Solid interior blocks with extra cover and no bushes.", "quarry": "Rubble, plus scattered wall and hole patches.", "orchard": "Spaced pairs of bushes and scattered bush patches.", "icehouse": "Glass maze with scattered glass and floor patches.", "sewer": "Solid maze with scattered holes.", "graveyard": "Random start and exit, rubble, and scattered walls and bushes.", "catacombs": "Maze with no bushes, and scattered walls and floor patches.", "hangar": "Solid walls with no bushes and few cover blocks.", "volcano": "No bushes. Rubble and scattered holes.", "arctic": "Glass walls, few bushes, and scattered glass and holes.", "mall": "Glass walls, bushes away from the edges, and extra cover.", "pitfall": "Random start and exit, with many holes scattered on the floor.", "pitmaze": "Maze with random start and exit, and scattered holes.", "meadow": "Bushes, plus many scattered bush patches.", "shards": "Glass walls with glass scattered on the floor.", "rockfall": "Many walls scattered across the floor.", "breach": "Random start and exit, with floor patches and few walls.", "wasteland": "Random start and exit, lots of rubble, and scattered walls, holes and bushes."} };
       })();
 
       function generateSmartMap(opts = {}) {
-        const m = HeistGen.generate({ cols: opts.cols || 40, rows: opts.rows || 26, seed: 'heist-' + Math.random(), style: 'random', env: 'random' });
+        const m = HeistGen.generate({ cols: opts.cols || 40, rows: opts.rows || 26, seed: 'heist-' + Math.random(), style: opts.style || 'random', env: opts.env || 'random' });
         setWorld(m.cols, m.rows);
         const code = { [HeistGen.TILE.WALL]: WALL, [HeistGen.TILE.FLOOR]: FLOOR, [HeistGen.TILE.GLASS]: GLASS, [HeistGen.TILE.HOLE]: HOLE };
         const g = new Uint8Array(COLS * ROWS);
@@ -5196,9 +5203,10 @@
           m.minion = true;
           m.hp = 0; m.maxHp = 0;
           m.r = GUARD_RADIUS;
-          m.spawnT = 0.65;
+          m.spawnT = 1.4; // longer summon invulnerability window (was 0.65s)
           m.state = 'patrol';
-          m.dropCharges = 2; // each minion delivers & drops 2 pickups
+          m.dropCharges = 3; // each minion delivers two normal pickups and one Big Pickup ×3
+          m.dropTypes = [false, false, true];
           m.deliveryTarget = pickRandomDeliverySpot(boss);
           m.guardPost = null;
           m.guardOrbitAng = Math.random() * Math.PI * 2;
@@ -5458,7 +5466,18 @@
         for (const f of fx) {
           const k = Math.min(1, f.t / f.dur);
           ctx.save();
-          if (f.kind === 'summon') {
+          if (f.kind === 'pickupFly') {
+            const q = Math.min(1, f.t / f.dur);
+            const ease = q * q * (3 - 2 * q);
+            const px = (f.x0 + (f.x1 - f.x0) * ease) * TILE;
+            const py = (f.y0 + (f.y1 - f.y0) * ease - Math.sin(q * Math.PI) * 0.7) * TILE;
+            const pulse = 1 + Math.sin(f.t * 22) * 0.12;
+            ctx.translate(px, py); ctx.rotate(Math.PI / 4 + f.t * 3); ctx.scale(pulse, pulse);
+            ctx.shadowColor = '#ffb52e'; ctx.shadowBlur = 18;
+            ctx.fillStyle = '#ffb52e'; ctx.fillRect(-7, -7, 14, 14);
+            ctx.shadowBlur = 0; ctx.strokeStyle = '#fff2bd'; ctx.lineWidth = 2;
+            ctx.strokeRect(-7, -7, 14, 14);
+          } else if (f.kind === 'summon') {
             ctx.strokeStyle = `rgba(199, 125, 255, ${1 - k})`; ctx.lineWidth = 3;
             ctx.beginPath(); ctx.arc(f.x * TILE, f.y * TILE, (0.3 + k * 1.3) * TILE, 0, Math.PI * 2); ctx.stroke();
             ctx.fillStyle = `rgba(199, 125, 255, ${0.35 * (1 - k)})`;
@@ -5635,7 +5654,7 @@
       function bossStunMessage(g) {
         if (g.dead) return `${GUARD_KINDS[g.kind].title} DEFEATED!${exitOpen() ? ' EXIT unlocked!' : ' Collect the remaining diamonds.'}`;
         const n = Math.max(0, totalDiamonds - collectedDiamonds);
-        return `Backstab! ${GUARD_KINDS[g.kind].title} ${g.hp}/${g.maxHp} HP left - SHIELD UP! Minions are carrying 2 pickups each to random spots â collect ALL pickups to break the shield!`;
+        return `Backstab! ${GUARD_KINDS[g.kind].title} ${g.hp}/${g.maxHp} HP left - SHIELD UP! Minions are carrying 2 pickups each to random spots — collect ALL pickups to break the shield!`;
       }
 
       function isBehindGuard(g) {
@@ -5779,7 +5798,7 @@
           if (!bench.active) sfx.spot();
           alertWitnessGuards(targetGuard);
           if (!bench.active) sfx.clang();
-          setStatus('Hit from the front! Guard alerted â strike from behind to stun.');
+          setStatus('Hit from the front! Guard alerted — strike from behind to stun.');
         }
       }
 
@@ -6473,7 +6492,7 @@
         g.dQueue = g.dQueue || [];
         for (let i = 0; i < n; i++) g.dQueue.push({ t: 0.45 + i * 0.3, fn: () => {
           if (!hasShotLineOfSight(g.x, g.y, player.x, player.y)) return;
-          const sp = BULLET_SPEED * 0.9, lead = Math.hypot(player.x - g.x, player.y - g.y) / sp * 0.6;
+          const sp = BULLET_SPEED * 1.02, lead = Math.hypot(player.x - g.x, player.y - g.y) / sp * 0.8;
           const a = Math.atan2(player.y + player.vy * lead - g.y, player.x + player.vx * lead - g.x);
           g.facing = a;
           bullets.push({ x: g.x + Math.cos(a) * 0.6, y: g.y + Math.sin(a) * 0.6, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1.4, color: GUARD_KINDS[g.kind].color, r: 0.14, bounces: 0 });
@@ -6486,7 +6505,7 @@
         const a0 = g.facing;
         const shoot = (a, speed, life, color, r, bounces) => bullets.push({
           x: g.x + Math.cos(a) * 0.6, y: g.y + Math.sin(a) * 0.6,
-          vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life, color, r, bounces: bounces || 0
+          vx: Math.cos(a) * speed * 1.12, vy: Math.sin(a) * speed * 1.12, life: life * 1.08, color, r: r * 1.04, bounces: bounces || 0
         });
         const fan = (n, spread, speed, life, color, r, bounces) => {
           for (let k = 0; k < n; k++) shoot(a0 + (n === 1 ? 0 : (k / (n - 1) - 0.5) * spread), speed, life, color, r, bounces);
@@ -6503,86 +6522,117 @@
           g.shotCooldown = rage ? 1.2 : 1.8;
           g.recover = rage ? 0.75 : 1.05;
         } else if (g.kind === 'mb_guard') {
-          const col = COLOR_GUARD;
-          if (rage) fan(5, 0.42, BULLET_SPEED * 1.12, 1.35, col, 0.14);
-          else { fan(3, 0.22, BULLET_SPEED * 1.08, 1.3, col, 0.14); }
-          g.shotCooldown = rage ? 1.0 : 1.45;
-          g.recover = rage ? 0.65 : 0.95;
+          // THE WARDEN — measured crossfire: a tight aimed burst, then two offset shots.
+          const col = GUARD_KINDS.mb_guard.color;
+          const lead = Math.min(0.32, Math.hypot(player.x - g.x, player.y - g.y) / (BULLET_SPEED * 1.1));
+          const aim = Math.atan2(player.y + player.vy * lead - g.y, player.x + player.vx * lead - g.x);
+          fan(rage ? 3 : 2, rage ? 0.16 : 0.09, BULLET_SPEED * 1.12, 1.35, col, 0.14);
+          g.facing = aim;
+          g.dQueue = g.dQueue || [];
+          for (let i = 1; i <= (rage ? 2 : 1); i++) g.dQueue.push({ t: i * 0.16, fn: () => { const aa = aim + (i % 2 ? -0.08 : 0.08); shoot(aa, BULLET_SPEED * 1.1, 1.3, col, 0.13); } });
+          g.shotCooldown = rage ? 1.35 : 1.75; g.recover = rage ? 0.7 : 1.0;
         } else if (g.kind === 'mb_elite') {
+          // STRIKER PRIME — quick snap shots that alternate around the target's movement.
           const col = GUARD_KINDS.elite.color;
-          fan(rage ? 3 : 2, rage ? 0.18 : 0.08, BULLET_SPEED * 1.22, 1.35, col, 0.13);
-          g.burstLeft = rage ? 3 : 2;
-          g.burstTimer = 0.09;
-          g.shotCooldown = rage ? 0.85 : 1.2;
-          g.recover = rage ? 0.55 : 0.8;
+          const lead = Math.min(0.42, Math.hypot(player.x - g.x, player.y - g.y) / (BULLET_SPEED * 1.25));
+          const aim = Math.atan2(player.y + player.vy * lead - g.y, player.x + player.vx * lead - g.x);
+          shoot(aim, BULLET_SPEED * 1.38, 1.2, col, 0.13);
+          shoot(aim + (rage ? 0.13 : -0.1), BULLET_SPEED * 1.28, 1.15, col, 0.12);
+          g.dQueue = g.dQueue || [];
+          for (let i = 1; i <= (rage ? 2 : 1); i++) g.dQueue.push({ t: i * 0.12, fn: () => shoot(aim + (i % 2 ? 0.1 : -0.1), BULLET_SPEED * 1.3, 1.15, col, 0.12) });
+          g.shotCooldown = rage ? 1.0 : 1.35; g.recover = rage ? 0.55 : 0.8;
         } else if (g.kind === 'mb_burst') {
+          // VOLLEY MASTER — sustained minigun spray: a fast stream of individually aimed bullets.
           const col = GUARD_KINDS.burst.color;
-          shoot(a0, BULLET_SPEED * 1.05, 1.25, col, 0.13);
-          if (rage) { shoot(a0 - 0.18, BULLET_SPEED * 1.0, 1.2, col, 0.12); shoot(a0 + 0.18, BULLET_SPEED * 1.0, 1.2, col, 0.12); }
-          g.burstLeft = rage ? 4 : 3;
-          g.burstTimer = 0.1;
-          g.shotCooldown = rage ? 1.1 : 1.5;
-          g.recover = rage ? 0.65 : 0.95;
-        } else if (g.kind === 'mb_shotgun') {
-          const col = GUARD_KINDS.shotgun.color;
-          fan(rage ? 7 : 5, rage ? 0.72 : 0.56, BULLET_SPEED * 0.95, SHOTGUN_LIFE * 1.35, col, 0.13);
-          g.shotCooldown = rage ? 1.15 : 1.55;
-          g.recover = rage ? 0.7 : 1.0;
-        } else if (g.kind === 'mb_ricochet') {
-          const col = GUARD_KINDS.ricochet.color;
-          fan(rage ? 5 : 3, rage ? 0.78 : 0.48, RICOCHET_SPEED * 1.08, 3.8, col, 0.16, RICOCHET_BOUNCES + 1);
-          g.shotCooldown = rage ? 1.25 : 1.75;
-          g.recover = rage ? 0.75 : 1.05;
-        } else if (g.kind === 'mb_melee') {
-          const col = GUARD_KINDS.melee.color;
-          fan(rage ? 5 : 3, rage ? 0.95 : 0.65, BULLET_SPEED * 0.92, 0.42, col, 0.15);
-          g.shotCooldown = rage ? 0.9 : 1.25;
-          g.recover = rage ? 0.5 : 0.75;
-        } else if (g.kind === 'mb_homing') {
-          const col = GUARD_KINDS.homing.color;
-          const nH = 2;
-          for (let k = 0; k < nH; k++) {
-            const ang = a0 + (nH === 1 ? 0 : (k / (nH - 1) - 0.5) * 0.55);
-            bullets.push({
-              x: g.x + Math.cos(ang) * 0.55, y: g.y + Math.sin(ang) * 0.55,
-              vx: Math.cos(ang) * HOMING_SPEED, vy: Math.sin(ang) * HOMING_SPEED,
-              life: HOMING_LIFE, color: col, r: 0.17, homing: true, bounces: 2, age: 0
-            });
+          const distance = Math.hypot(player.x - g.x, player.y - g.y);
+          const lead = Math.min(0.24, distance / (BULLET_SPEED * 1.35));
+          const aim = Math.atan2(player.y + player.vy * lead - g.y, player.x + player.vx * lead - g.x);
+          const shots = rage ? 30 : 22;
+          const interval = rage ? 0.052 : 0.068;
+          const spray = rage ? 0.105 : 0.075;
+          g.dQueue = g.dQueue || [];
+          for (let i = 0; i < shots; i++) {
+            const t = i * interval;
+            g.dQueue.push({ t, fn: () => {
+              const wobble = (Math.random() - 0.5) * spray * 2;
+              shoot(aim + wobble, BULLET_SPEED * (rage ? 1.16 : 1.08), 1.35, col, 0.105);
+            } });
           }
-          g.shotCooldown = rage ? 1.8 : 2.4;
-          g.recover = rage ? 0.7 : 1.0;
+          g.facing = aim;
+          g.shotCooldown = rage ? 2.35 : 2.65;
+          g.recover = rage ? 0.35 : 0.55;
+        } else if (g.kind === 'mb_shotgun') {
+          // BREACHER KING — close-range cone followed by a slower center slug.
+          const col = GUARD_KINDS.shotgun.color;
+          fan(rage ? 7 : 5, rage ? 0.92 : 0.72, BULLET_SPEED * 0.88, SHOTGUN_LIFE * 1.2, col, 0.14);
+          shoot(a0, BULLET_SPEED * 1.3, 1.25, '#fff1a8', 0.17);
+          g.shotCooldown = rage ? 1.45 : 1.9; g.recover = rage ? 0.8 : 1.1;
+        } else if (g.kind === 'mb_ricochet') {
+          // PRISM PHANTOM — ricocheting shots arrive in a staggered fan, not one wall of bullets.
+          const col = GUARD_KINDS.ricochet.color;
+          fan(3, rage ? 0.64 : 0.42, RICOCHET_SPEED * 1.15, 4.0, col, 0.16, RICOCHET_BOUNCES + 1);
+          g.dQueue = g.dQueue || [];
+          for (let i = 1; i <= (rage ? 2 : 1); i++) g.dQueue.push({ t: i * 0.22, fn: () => { const aa = a0 + (i % 2 ? 0.18 : -0.18); shoot(aa, RICOCHET_SPEED * 1.12, 4.0, col, 0.16, RICOCHET_BOUNCES + 1); } });
+          g.shotCooldown = rage ? 1.55 : 2.0; g.recover = rage ? 0.75 : 1.05;
+        } else if (g.kind === 'mb_melee') {
+          // IRON REAPER — dangerous at close range: a fast radial shockwave with safe gaps.
+          const col = GUARD_KINDS.melee.color;
+          const count = rage ? 10 : 8;
+          const gap = Math.atan2(player.y - g.y, player.x - g.x);
+          for (let k = 0; k < count; k++) {
+            const a = gap + (k / count) * Math.PI * 2 + (k % 2 ? 0.12 : -0.12);
+            shoot(a, BULLET_SPEED * 0.78, 0.72, col, 0.15);
+          }
+          g.shotCooldown = rage ? 1.25 : 1.7; g.recover = rage ? 0.65 : 0.9;
+        } else if (g.kind === 'mb_homing') {
+          // SEEKER LORD — staggered homing orbs with a short grace period before steering.
+          const col = GUARD_KINDS.homing.color;
+          const count = rage ? 3 : 2;
+          for (let k = 0; k < count; k++) {
+            const ang = a0 + (k - (count - 1) / 2) * 0.34;
+            bullets.push({ x: g.x + Math.cos(ang) * 0.55, y: g.y + Math.sin(ang) * 0.55,
+              vx: Math.cos(ang) * HOMING_SPEED * 0.88, vy: Math.sin(ang) * HOMING_SPEED * 0.88,
+              life: HOMING_LIFE * 1.05, color: col, r: 0.18, homing: true, bounces: 1, age: 0 });
+          }
+          g.shotCooldown = rage ? 2.0 : 2.65; g.recover = rage ? 0.8 : 1.1;
         } else if (g.kind === 'mb_sniper') {
+          // DEADEYE OVERLORD — a readable three-lane sweep; outer lanes are narrower and offset.
           const col = GUARD_KINDS.sniper.color;
-          const rays = rage ? [-0.07, 0, 0.07] : [0];
+          const rays = rage ? [-0.12, 0, 0.12] : [0];
           for (const off of rays) {
-            const a = a0 + off;
-            const c = Math.cos(a), s = Math.sin(a);
-            const ox = g.x + c * 0.5, oy = g.y + s * 0.5;
+            const a = a0 + off, c = Math.cos(a), sn = Math.sin(a);
+            const ox = g.x + c * 0.5, oy = g.y + sn * 0.5;
             let d = 0;
             while (d < SNIPER_MAX_RANGE) {
-              if (blocksBullet(Math.floor(ox + c * (d + 0.1)), Math.floor(oy + s * (d + 0.1)))) break;
+              if (blocksBullet(Math.floor(ox + c * (d + 0.1)), Math.floor(oy + sn * (d + 0.1)))) break;
               d += 0.1;
             }
-            const ex = ox + c * d, ey = oy + s * d;
-            fx.push({ kind: 'tracer', x0: ox, y0: oy, x1: ex, y1: ey, t: 0, dur: 0.3, color: col });
+            const ex = ox + c * d, ey = oy + sn * d;
+            fx.push({ kind: 'tracer', x0: ox, y0: oy, x1: ex, y1: ey, t: 0, dur: 0.42, color: col });
             const px = player.x - ox, py = player.y - oy;
-            const proj = Math.max(0, Math.min(d, px * c + py * s));
-            if (gameState === 'playing' && Math.hypot(px - c * proj, py - s * proj) < SNIPER_HIT_R) {
+            const proj = Math.max(0, Math.min(d, px * c + py * sn));
+            if (gameState === 'playing' && Math.hypot(px - c * proj, py - sn * proj) < SNIPER_HIT_R * 0.82) {
               gameState = 'lost'; playerPopped = true;
               if (!bench.active) sfx.lose();
               setStatus('Sniped by Deadeye Overlord! Press R to try again.');
             }
           }
-          g.shotCooldown = rage ? 1.7 : 2.3;
-          g.recover = rage ? 0.75 : 1.05;
+          g.shotCooldown = rage ? 2.0 : 2.7; g.recover = rage ? 0.9 : 1.2;
         } else if (g.kind === 'mb_grenade') {
-          const nG = 2;
-          for (let k = 0; k < nG; k++) {
-            const off = (k - (nG - 1) / 2) * 1.6;
-            throwGrenade(g, { x: player.x + Math.cos(a0 + Math.PI / 2) * off, y: player.y + Math.sin(a0 + Math.PI / 2) * off });
+          // DEMOLITION BARON — staggered area denial around the player's current and predicted positions.
+          const lead = Math.min(0.5, Math.hypot(player.x - g.x, player.y - g.y) / 10);
+          const tx = player.x + player.vx * lead, ty = player.y + player.vy * lead;
+          const count = rage ? 4 : 3;
+          for (let k = 0; k < count; k++) {
+            const side = (k - (count - 1) / 2) * (rage ? 1.25 : 1.0);
+            const px = tx + Math.cos(a0 + Math.PI / 2) * side;
+            const py = ty + Math.sin(a0 + Math.PI / 2) * side;
+            g.dQueue = g.dQueue || [];
+            const delay = k * 0.18;
+            if (delay === 0) throwGrenade(g, { x: px, y: py }, true, rage);
+            else g.dQueue.push({ t: delay, fn: () => throwGrenade(g, { x: px, y: py }, true, rage) });
           }
-          g.shotCooldown = rage ? 2.2 : 2.9;
-          g.recover = rage ? 0.75 : 1.0;
+          g.shotCooldown = rage ? 2.5 : 3.15; g.recover = rage ? 0.85 : 1.1;
         } else {
           const phases = g.enraged ? 3 : 2;
           const m = g.atkIdx++ % phases;
@@ -6716,14 +6766,29 @@
       }
 
       // ---- Grenade: lobbed over walls, danger circle on the ground, blast is stopped by walls ----
-      function throwGrenade(g, t) {
+      function throwGrenade(g, t, bulletBurst = false, enraged = false) {
         let tx = t.x, ty = t.y;
         const d = Math.hypot(tx - g.x, ty - g.y);
         if (d > GRENADE_MAX) { tx = g.x + (tx - g.x) / d * GRENADE_MAX; ty = g.y + (ty - g.y) / d * GRENADE_MAX; }
-        grenades.push({ x0: g.x, y0: g.y, x1: tx, y1: ty, t: 0, flight: GRENADE_FLIGHT + 0.025 * Math.min(d, GRENADE_MAX) });
+        grenades.push({ x0: g.x, y0: g.y, x1: tx, y1: ty, t: 0, flight: GRENADE_FLIGHT + 0.025 * Math.min(d, GRENADE_MAX), bulletBurst, enraged });
         if (!bench.active) { playTone({ freq: 220, endFreq: 520, duration: 0.18, type: 'triangle', gain: 0.08 }); playNoiseBurst(0.1, 0.06, 1400); }
       }
       function explodeGrenade(gr) {
+        // Demolition Baron grenades burst into a radial ring of shrapnel bullets.
+        if (gr.bulletBurst) {
+          const count = gr.enraged ? 18 : 12;
+          const speed = gr.enraged ? 8.8 : 7.6;
+          const offset = Math.random() * Math.PI * 2;
+          for (let i = 0; i < count; i++) {
+            const a = offset + i * Math.PI * 2 / count;
+            bullets.push({ x: gr.x1, y: gr.y1, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
+              life: 1.35, color: gr.enraged ? '#ff7043' : '#e9b96e', r: 0.13, bounces: 0 });
+          }
+          if (!bench.active) {
+            spawnBurst(gr.x1, gr.y1, '#ffe0a3', gr.enraged ? 28 : 20, 3.8, 0.55);
+            fxRing(gr.x1, gr.y1, '#ffb45e', 0.16, GRENADE_RADIUS * 0.7, 0.3, 4, 0.75);
+          }
+        }
         if (!bench.active) {
           spawnBurst(gr.x1, gr.y1, '#ffb347', 36, 4.5, 0.7);
           spawnBurst(gr.x1, gr.y1, '#ff5a3c', 20, 3, 0.55);
@@ -7517,7 +7582,7 @@
         const winRate = bench.runs > 0 ? ((bench.wins / bench.runs) * 100).toFixed(1) : '0.0';
         const avgTime = bench.runs > 0 ? (bench.totalTime / bench.runs).toFixed(1) : '0.0';
         const bestWin = Number.isFinite(bench.bestWinTime) ? `${bench.bestWinTime.toFixed(1)}s` : '-';
-        const targetLabel = Number.isFinite(bench.targetRuns) ? String(bench.targetRuns) : 'â';
+        const targetLabel = Number.isFinite(bench.targetRuns) ? String(bench.targetRuns) : '∞';
 
         document.getElementById('stRuns').textContent = `${bench.runs}/${targetLabel}`;
         document.getElementById('stWinRate').textContent = `${winRate}%`;
@@ -7557,8 +7622,8 @@
 
         previewDirty = true;
         generateSmartMap({ silent: true, cols: COLS, rows: ROWS });
-        const targetLabel = Number.isFinite(bench.targetRuns) ? String(bench.targetRuns) : 'â';
-        setStatus(`Auto-test ${bench.runs}/${targetLabel} (${bench.wins}W ${bench.losses}L ${bench.timeouts}T) â running next map...`);
+        const targetLabel = Number.isFinite(bench.targetRuns) ? String(bench.targetRuns) : '∞';
+        setStatus(`Auto-test ${bench.runs}/${targetLabel} (${bench.wins}W ${bench.losses}L ${bench.timeouts}T) — running next map...`);
       }
 
       function apWitnessAt(victim, x, y, reach) {
@@ -8509,17 +8574,22 @@
       }
       // Cornered: circle to the back of the nearest hunting guard so the stab lands (the strike code fires once in reach).
       function apFlankStun() {
-        let best = null, bd = 7.5;
+        let best = null, bestScore = Infinity;
         for (const g of guards) {
-          if (g.dead || g.boss || (g.stunTimer || 0) > 0) continue;
+          if (g.dead || g.boss || g.miniBoss || (g.stunTimer || 0) > 0) continue;
           const d = Math.hypot(g.x - player.x, g.y - player.y);
-          if (d < bd && hasClearCorridor(player.x, player.y, g.x, g.y, 0.26)) { bd = d; best = g; }
+          if (d > 7.5 || d < BACKSTAB_RANGE * 0.8) continue;
+          const rear = g.facing + Math.PI;
+          for (const off of [0, -0.45, 0.45, -0.85, 0.85]) {
+            const a = rear + off, tx = g.x + Math.cos(a) * 0.9, ty = g.y + Math.sin(a) * 0.9;
+            if (!canPlayerOccupy(tx, ty, 0.26) || !hasClearCorridor(player.x, player.y, tx, ty, 0.26)) continue;
+            const faceRisk = inVisionCone(g, player.x, player.y) && hasLineOfSight(g.x, g.y, player.x, player.y) ? 8 : 0;
+            const score = Math.hypot(tx-player.x, ty-player.y) + faceRisk + Math.abs(off)*1.5;
+            if (score < bestScore) { bestScore = score; best = { x: tx, y: ty }; }
+          }
         }
         if (!best) return null;
-        const g = best;
-        let tx = g.x - Math.cos(g.facing) * 1.0, ty = g.y - Math.sin(g.facing) * 1.0;
-        if (!canPlayerOccupy(tx, ty, 0.26) || !hasClearCorridor(player.x, player.y, tx, ty, 0.26)) { tx = g.x; ty = g.y; }
-        const vx = tx - player.x, vy = ty - player.y, l = Math.hypot(vx, vy) || 1;
+        const vx = best.x - player.x, vy = best.y - player.y, l = Math.hypot(vx, vy) || 1;
         return { dx: vx / l, dy: vy / l };
       }
 
@@ -8676,6 +8746,12 @@
           }
           // a bot in a bush that a guard is looking at does not sit there: it moves on (cut sight / flee / stun) like anywhere else
           const cutDir = seenNow && hunted ? apCutSight() : null;
+          const closeHunter = guards.some(g => !g.dead && !g.boss && (g.stunTimer || 0) <= 0 &&
+            (g.state === 'chase' || g.sees) && Math.hypot(g.x - player.x, g.y - player.y) < 4.8);
+          if (seenNow && hunted && closeHunter && !shotsNear) {
+            const counter = apFlankStun();
+            if (counter) { ap.action = 'counterattacking guard'; ap.path = []; return counter; }
+          }
           if ((wantDecoy || wantSound) && seenNow && cutDir) {
             ap.action = 'cutting sight before gadget'; ap.path = []; return cutDir;
           } else if (seenNow && hunted && !cutDir) {
@@ -8847,7 +8923,7 @@
                   fx.push({ kind: 'poof', x: b.x, y: b.y, t: 0, dur: 0.6 });
                 }
               }
-              if (broke) setStatus(`SHIELD BROKEN! All pickups collected â strike the boss from behind!`);
+              if (broke) setStatus(`SHIELD BROKEN! All pickups collected — strike the boss from behind!`);
               else if (!p.big) setStatus(`All diamonds collected (${collectedDiamonds}/${totalDiamonds})! Head to the EXIT.`);
             }
             if (p.big) triggerBigAlarm(player.x, player.y);
@@ -8977,8 +9053,31 @@
           }
         }
         for (let i = fx.length - 1; i >= 0; i--) {
-          fx[i].t += dt;
-          if (fx[i].t >= fx[i].dur) fx.splice(i, 1);
+          const f = fx[i];
+          f.t += dt;
+          if (f.kind === 'pickupFly') {
+            f.trailT = (f.trailT || 0) - dt;
+            const q = Math.min(1, f.t / f.dur);
+            const ease = q * q * (3 - 2 * q);
+            const px = f.x0 + (f.x1 - f.x0) * ease;
+            const py = f.y0 + (f.y1 - f.y0) * ease - Math.sin(q * Math.PI) * 0.7;
+            if (f.trailT <= 0) {
+              spawnBurst(px, py, f.big ? '#ffb52e' : '#65e7ff', f.big ? 3 : 2, f.big ? 0.85 : 0.72, 0.3);
+              f.trailT = 0.045;
+            }
+            if (f.t >= f.dur) {
+              const isBig = !!f.big;
+              const value = isBig ? BIG_PICKUP_VALUE : 1;
+              const color = isBig ? '#ffb52e' : '#65e7ff';
+              pickups.push({ x: f.targetX, y: f.targetY, collected: false, big: isBig, value, bossDrop: true });
+              totalDiamonds += value;
+              spawnBurst(f.x1, f.y1, color, isBig ? 18 : 12, isBig ? 2.4 : 1.9, 0.65);
+              fxRing(f.x1, f.y1, isBig ? '#ffd36a' : '#a5f4ff', 0.12, isBig ? 1.05 : 0.78, 0.38, 2.5);
+              fx.splice(i, 1);
+              continue;
+            }
+          }
+          if (f.t >= f.dur) fx.splice(i, 1);
         }
 
         for (const g of guards) {
@@ -9068,12 +9167,11 @@
               const spot = g.deliveryTarget;
               if (deliveryRoute(g, spot)) {
                 const tx = spot.x + 0.5, ty = spot.y + 0.5;
-                pickups.push({ x: spot.x, y: spot.y, collected: false, big: false, value: 1, bossDrop: true });
-                totalDiamonds += 1;
                 g.dropCharges -= 1;
+                const isBig = g.dropTypes ? !!g.dropTypes.shift() : (g.dropCharges === 0);
                 g.facing = Math.atan2(ty - g.y, tx - g.x);
-                fx.push({ kind: 'tracer', x0: g.x, y0: g.y, x1: tx, y1: ty, t: 0, dur: 0.5, color: '#7ad7ff' });
-                fx.push({ kind: 'summon', x: tx, y: ty, t: 0, dur: 0.7 });
+                fx.push({ kind: 'pickupFly', big: isBig, x0: g.x, y0: g.y, x1: tx, y1: ty, targetX: spot.x, targetY: spot.y, t: 0, dur: Math.max(0.48, Math.min(1.25, Math.hypot(tx - g.x, ty - g.y) * 0.11)), trailT: 0 });
+                spawnBurst(g.x, g.y, isBig ? '#ffb52e' : '#65e7ff', isBig ? 12 : 9, isBig ? 1.8 : 1.55, 0.48);
                 g.throwT = 1.4;
               }
               if (g.dropCharges > 0) g.deliveryTarget = pickRandomDeliverySpot(g);
@@ -9109,7 +9207,7 @@
         } else if (alarmPulse && simTime - alarmPulse.t0 < 2.2 && collectedDiamonds < totalDiamonds) {
           setStatus(`ALARM! The big pickup alerted every guard. Diamonds: ${collectedDiamonds}/${totalDiamonds}`);
         } else if (guards.some(g => !g.dead && g.windingUp)) {
-          setStatus(`Guard winding up shot â move! Diamonds: ${collectedDiamonds}/${totalDiamonds}`);
+          setStatus(`Guard winding up shot — move! Diamonds: ${collectedDiamonds}/${totalDiamonds}`);
         } else if (guards.some(g => !g.dead && g.state === 'chase')) {
           setStatus(`Chased! Break line of sight. Diamonds: ${collectedDiamonds}/${totalDiamonds}`);
         } else if (alertTimer > 0) {
@@ -9174,6 +9272,44 @@
         for (const [rx, ry] of rays) ctx.lineTo(rx * TILE, ry * TILE);
         ctx.closePath();
         ctx.fill();
+      }
+
+      function drawObjectiveMarker() {
+        if (!simOn() || mode !== 'play' || bench.active || gameState !== 'playing') return;
+        let target = null;
+        if (collectedDiamonds < totalDiamonds) {
+          let best = Infinity;
+          for (const p of pickups) if (!p.collected) {
+            const d = Math.hypot(p.x + 0.5 - player.x, p.y + 0.5 - player.y);
+            if (d < best) { best = d; target = { x: p.x + 0.5, y: p.y + 0.5, color: p.big ? COLOR_PICKUP_BIG : '#ffd426', label: p.big ? '◆' : '◆' }; }
+          }
+        } else {
+          const boss = guards.find(g => g.boss && !g.dead && g.shieldLocked);
+          if (boss) target = { x: boss.x, y: boss.y, color: '#ff8b54', label: '!' };
+          else {
+            for (let i = 0; i < grid.length; i++) if (grid[i] === EXIT) { target = { x: i % COLS + 0.5, y: Math.floor(i / COLS) + 0.5, color: '#42f5a1', label: 'EXIT' }; break; }
+          }
+        }
+        if (!target) return;
+        const px = player.x * TILE, py = player.y * TILE;
+        const sx = camOn() ? (px - cam.x) * cam.z : px;
+        const sy = camOn() ? (py - cam.y) * cam.z : py;
+        const tx = camOn() ? (target.x * TILE - cam.x) * cam.z : target.x * TILE;
+        const ty = camOn() ? (target.y * TILE - cam.y) * cam.z : target.y * TILE;
+        if (tx >= 18 && tx <= WIDTH - 18 && ty >= 18 && ty <= HEIGHT - 18) return;
+        const dx = tx - sx, dy = ty - sy, ang = Math.atan2(dy, dx);
+        const cx = WIDTH / 2, cy = HEIGHT / 2;
+        const margin = 34, rx = WIDTH / 2 - margin, ry = HEIGHT / 2 - margin;
+        const scale = Math.min(rx / Math.max(0.001, Math.abs(Math.cos(ang))), ry / Math.max(0.001, Math.abs(Math.sin(ang))));
+        const ax = cx + Math.cos(ang) * scale, ay = cy + Math.sin(ang) * scale;
+        ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang);
+        ctx.fillStyle = target.color; ctx.shadowColor = target.color; ctx.shadowBlur = 12;
+        ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(-9, -8); ctx.lineTo(-5, 0); ctx.lineTo(-9, 8); ctx.closePath(); ctx.fill();
+        ctx.restore();
+        ctx.save(); ctx.fillStyle = 'rgba(5,10,20,.78)'; ctx.strokeStyle = target.color; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(ax, ay, 15, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = target.color; ctx.font = 'bold 11px Inter,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(target.label, ax, ay); ctx.restore();
       }
 
       function drawBossHud() {
@@ -9535,7 +9671,7 @@
           const gy = g.y * TILE;
           const isStunned = (g.stunTimer || 0) > 0;
           if (g.dead && g.minion) continue;
-          const bs = isBig(g) ? g.r / 0.34 : (g.boss ? 1.5 : 1);
+          const bs = isBig(g) ? g.r / 0.34 : (g.boss ? 1.5 : (g.bossEscort ? 1.18 : 1));
           const guardColor = isStunned
             ? COLOR_GUARD_STUN
             : (g.kind ? GUARD_KINDS[g.kind].color : COLOR_GUARD); // keep the type color; aggro is shown by a red "!" instead
@@ -9596,10 +9732,14 @@
           if (g.kind) {
             ctx.save();
             ctx.strokeStyle = GUARD_KINDS[g.kind].color;
-            ctx.lineWidth = 1.6;
+            ctx.lineWidth = g.bossEscort ? 2.4 : 1.6;
             ctx.beginPath();
             ctx.arc(gx, gy, TILE * 0.46 * bs, 0, Math.PI * 2);
             ctx.stroke();
+            if (g.bossEscort && !g.dead) {
+              ctx.strokeStyle = 'rgba(255,255,255,0.48)'; ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]);
+              ctx.beginPath(); ctx.arc(gx, gy, TILE * 0.58 * bs, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+            }
             if (g.boss && g.shield > 0 && !g.dead) {
               ctx.strokeStyle = '#9be0ff';
               ctx.lineWidth = 3;
@@ -9829,7 +9969,7 @@
           g.path = findPathFast(g, cx, cy, true);
           if (g.state !== 'chase') g.state = 'search';
         }
-        setStatus('ALARM! The big pickup alerted every guard â they are heading to you!');
+        setStatus('ALARM! The big pickup alerted every guard — they are heading to you!');
       }
 
       function createGuard(gs, i) {
@@ -9846,6 +9986,7 @@
           noticeMul: (gs.kind && GUARD_KINDS[gs.kind].notice) || 1,
           aimMul: (gs.kind && GUARD_KINDS[gs.kind].aim) || 1,
           boss: !!(gs.kind && GUARD_KINDS[gs.kind].boss),
+          bossEscort: !!gs.bossEscort,
           hp: (gs.kind && GUARD_KINDS[gs.kind].hp) || 0,
           maxHp: (gs.kind && GUARD_KINDS[gs.kind].hp) || 0,
           recover: 0, atkIdx: 0, enraged: false,
@@ -10689,7 +10830,16 @@
       });
       chkAuto.addEventListener('change', () => { autoPlay = mode === 'edit' && chkAuto.checked; if (autoPlay) resetRun(); });
       chkPaths.addEventListener('change', () => { previewDirty = true; previewTime = 0; });
-      btnGenerate.addEventListener('click', () => { previewDirty = true; generateSmartMap({ cols: COLS, rows: ROWS }); });
+      btnGenerate.addEventListener('click', () => {
+        previewDirty = true;
+        const sz = (document.getElementById('genSize')?.value || '').match(/^\s*(\d+)\s*[x×*, ]\s*(\d+)\s*$/i);
+        let cols = sz ? parseInt(sz[1], 10) : COLS, rows = sz ? parseInt(sz[2], 10) : ROWS;
+        cols = Math.min(120, Math.max(20, cols)); rows = Math.min(80, Math.max(16, rows));
+        const style = document.getElementById('genStyle')?.value || 'random';
+        const env = document.getElementById('genEnv')?.value || 'random';
+        if (sz) setStatus(`Generating ${cols}\u00D7${rows}, style ${style}, environment ${env}.`);
+        generateSmartMap({ cols, rows, style, env });
+      });
       const btnGenerateSH = document.getElementById('btnGenerateSH');
       if (btnGenerateSH) btnGenerateSH.addEventListener('click', () => { previewDirty = true; generateStealthHeistMap({ cols: COLS, rows: ROWS }); });
 
@@ -10704,7 +10854,7 @@
         chkAuto.checked = true;
         previewDirty = true;
         generateSmartMap({ silent: true, cols: COLS, rows: ROWS });
-        setStatus(`Auto-test ${bench.runs}/â â infinite batch simulation running...`);
+        setStatus(`Auto-test ${bench.runs}/∞ — infinite batch simulation running...`);
       });
 
       palette.querySelectorAll('button[data-tool]').forEach(btn => {
@@ -10729,12 +10879,45 @@
         const seen = new Uint8Array(COLS * ROWS), q = [[gx, gy]]; seen[idx(gx, gy)] = 1;
         bulkRun(() => { while (q.length) { const [x, y] = q.pop(); paintCell(x, y); for (const [dx, dy] of DIRS4) { const nx = x + dx, ny = y + dy; if (!inBounds(nx, ny) || seen[idx(nx, ny)] || val(idx(nx, ny)) !== t0 || (sp && grid[idx(nx, ny)] === WALL)) continue; seen[idx(nx, ny)] = 1; q.push([nx, ny]); } } });
       }
+      // Bresenham line between two cells, painting each cell on the way
+      function lineCells(r) {
+        let x0 = r.a[0], y0 = r.a[1]; const x1 = r.b[0], y1 = r.b[1];
+        const dx = Math.abs(x1 - x0), sx = x0 < x1 ? 1 : -1, dy = -Math.abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
+        let err = dx + dy; const out = [];
+        for (;;) { out.push([x0, y0]); if (x0 === x1 && y0 === y1) break; const e2 = 2 * err; if (e2 >= dy) { err += dy; x0 += sx; } if (e2 <= dx) { err += dx; y0 += sy; } }
+        return out;
+      }
+      function lineFill(r) {
+        bulkRun(() => { for (const [x, y] of lineCells(r)) paintCell(x, y); });
+      }
       function rectFill(r) {
+        if (r.line) return lineFill(r);
         const x0 = Math.min(r.a[0], r.b[0]), x1 = Math.max(r.a[0], r.b[0]), y0 = Math.min(r.a[1], r.b[1]), y1 = Math.max(r.a[1], r.b[1]);
         bulkRun(() => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) paintCell(x, y); });
       }
       function drawEditOverlay() {
         if (mode !== 'edit' || !ed.rect) return;
+        if (ed.rect.line) {
+          const r = ed.rect, cells = lineCells(r);
+          const TOOL_PREVIEW = { floor: [COLOR_FLOOR, 'Floor'], wall: [COLOR_WALL_GRID, 'Wall'], hole: [COLOR_HOLE_RIM, 'Hole'], glass: [COLOR_GLASS_RIM, 'Glass'], bush: [COLOR_BUSH_RIM, 'Bush'], exit: [COLOR_EXIT, 'Exit'], pickup: [COLOR_PICKUP, 'Pickup'], bigpickup: [COLOR_PICKUP_BIG, 'Big pickup'], door: ['#c08a3e', 'Door'], player: [COLOR_PLAYER, 'Player'], guard: [COLOR_GUARD, 'Guard'] };
+          const [col, label] = TOOL_PREVIEW[activeTool] || ['#9bb8ff', activeTool];
+          const tName = (document.querySelector(`[data-tool="${activeTool}"]`)?.textContent || label).trim();
+          ctx.save();
+          ctx.globalAlpha = 0.75; ctx.fillStyle = col;
+          for (const [x, y] of cells) ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+          ctx.globalAlpha = 1; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2 / cam.z;
+          for (const [x, y] of cells) ctx.strokeRect(x * TILE, y * TILE, TILE, TILE);
+          // Label the tile name next to the end point
+          const [ex, ey] = cells[cells.length - 1];
+          const fs = Math.max(12, TILE * 0.7);
+          ctx.font = `700 ${fs}px system-ui, sans-serif`;
+          ctx.fillStyle = 'rgba(5,8,14,.85)'; const tw = ctx.measureText(tName).width + 10;
+          const lx = ex * TILE + TILE, ly = ey * TILE - fs - 4;
+          ctx.fillRect(lx, ly, tw, fs + 6); ctx.fillStyle = '#ffffff'; ctx.textBaseline = 'top';
+          ctx.fillText(tName, lx + 5, ly + 3);
+          ctx.restore();
+          return;
+        }
         const r = ed.rect, x0 = Math.min(r.a[0], r.b[0]), x1 = Math.max(r.a[0], r.b[0]), y0 = Math.min(r.a[1], r.b[1]), y1 = Math.max(r.a[1], r.b[1]);
         ctx.save(); ctx.fillStyle = 'rgba(90,150,255,.25)'; ctx.strokeStyle = '#9bb8ff'; ctx.lineWidth = 2 / cam.z;
         ctx.fillRect(x0 * TILE, y0 * TILE, (x1 - x0 + 1) * TILE, (y1 - y0 + 1) * TILE); ctx.strokeRect(x0 * TILE, y0 * TILE, (x1 - x0 + 1) * TILE, (y1 - y0 + 1) * TILE); ctx.restore();
@@ -10752,6 +10935,7 @@
         if (activeTool === 'spacer' && inBounds(gx, gy)) spacerPaintVal = spacer[idx(gx, gy)] ? 0 : 1;
         if (ed.fill === 'bucket' && canFill()) { bucketFill(gx, gy); return; }
         if (ed.fill === 'rect' && canFill()) { ed.rect = { a: [gx, gy], b: [gx, gy] }; return; }
+        if (ed.fill === 'line' && canFill()) { ed.rect = { a: [gx, gy], b: [gx, gy], line: true }; return; }
         isPainting = true;
         paintCell(gx, gy);
       });
@@ -10779,7 +10963,7 @@
         const mk = (txt, fn, parent, fill) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; if (fill) b.dataset.fill = fill; b.addEventListener('click', fn); parent.appendChild(b); return b; };
         const sep = (t, p) => { const d = document.createElement('div'); d.className = 'edSep'; d.textContent = t; p.appendChild(d); };
         sep('FILL', R);
-        ['brush', 'bucket', 'rect', 'pan'].forEach(f => mk({ brush: 'Brush', bucket: 'Bucket', rect: 'Rectangle', pan: 'Pan' }[f], () => { ed.fill = f; ed.rect = null; R.querySelectorAll('[data-fill]').forEach(b => b.classList.toggle('active', b.dataset.fill === f)); }, R, f));
+        ['brush', 'bucket', 'rect', 'line', 'pan'].forEach(f => mk({ brush: 'Brush', bucket: 'Bucket', rect: 'Rectangle', line: 'Line', pan: 'Pan' }[f], () => { ed.fill = f; ed.rect = null; R.querySelectorAll('[data-fill]').forEach(b => b.classList.toggle('active', b.dataset.fill === f)); }, R, f));
         R.querySelector('[data-fill=brush]').classList.add('active');
         sep('ZOOM', R);
         mk('+', () => zoomAt(canvas.width / 2, canvas.height / 2, ed.z * 1.4), R); mk('\u2212', () => zoomAt(canvas.width / 2, canvas.height / 2, ed.z / 1.4), R); mk('Fit', () => { ed.z = fitZ(); ed.x = 0; ed.y = 0; }, R);
@@ -10799,6 +10983,63 @@
           }, R);
         });
         sep('MAP', R);
+
+        // Generate options: size, style, environment (each can be random)
+        {
+          const box = document.createElement('div'); box.id = 'genOpts';
+          box.style.cssText = 'display:flex;flex-direction:column;gap:4px;width:100%;';
+          const lbl = (t) => { const d = document.createElement('div'); d.textContent = t; d.style.cssText = 'font-size:9px;color:#9fb0cf;letter-spacing:.06em;text-align:left;'; return d; };
+          const ctl = (el) => { el.style.cssText += ';width:100%;box-sizing:border-box;min-height:30px;font-size:12px;padding:4px 6px;border-radius:8px;background:#0d121c;color:#dfe8ff;border:1px solid #34405c;'; return el; };
+          const sizeIn = document.createElement('input'); sizeIn.type = 'text'; sizeIn.inputMode = 'numeric'; sizeIn.placeholder = 'e.g. 40x26'; sizeIn.id = 'genSize'; sizeIn.value = COLS + 'x' + ROWS; sizeIn.style.cssText = 'width:100%;box-sizing:border-box;min-height:30px;font-size:12px;padding:4px 6px;border-radius:8px;background:#0d121c;color:#dfe8ff;border:1px solid #34405c;';
+          // Hidden selects keep the values Generate reads; the visible lists show name + description for each option
+          const styleSel = document.createElement('select'); styleSel.id = 'genStyle'; styleSel.hidden = true;
+          const envSel = document.createElement('select'); envSel.id = 'genEnv'; envSel.hidden = true;
+          const addOpt = (sel, v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
+          addOpt(styleSel, 'random', 'Random');
+          HeistGen.STYLE_NAMES.forEach(k => addOpt(styleSel, k, k));
+          addOpt(envSel, 'random', 'Random');
+          HeistGen.ENV_NAMES.forEach(k => addOpt(envSel, k, k));
+          const mkList = (title, sel, descs, randomText) => {
+            const wrap = document.createElement('div'); wrap.style.cssText = 'display:flex;flex-direction:column;gap:3px;width:100%;';
+            const head = document.createElement('div'); head.textContent = title; head.style.cssText = 'font-size:9px;color:#9fb0cf;letter-spacing:.06em;text-align:left;';
+            const list = document.createElement('div');
+            list.style.cssText = 'display:flex;flex-direction:column;gap:3px;width:100%;box-sizing:border-box;max-height:150px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:3px;background:#0d121c;border:1px solid #34405c;border-radius:8px;';
+            const rows = [];
+            const paint = () => rows.forEach(r => { const on = r.dataset.v === sel.value; r.style.background = on ? '#1e3a5f' : 'transparent'; r.style.borderColor = on ? '#4a72d8' : 'transparent'; });
+            [['random', 'Random', randomText], ...sel.options.length ? [...Array.from(sel.options).slice(1).map(o => [o.value, o.value, descs[o.value] || ''])] : []].forEach(([v, name, d]) => {
+              const r = document.createElement('button'); r.type = 'button'; r.dataset.v = v;
+              r.style.cssText = 'display:block;width:100%;text-align:left;padding:5px 7px;border-radius:6px;border:1px solid transparent;background:transparent;color:#dfe8ff;cursor:pointer;min-height:34px;';
+              const n = document.createElement('div'); n.textContent = name; n.style.cssText = 'font-size:12px;font-weight:700;';
+              const t = document.createElement('div'); t.textContent = d; t.style.cssText = 'font-size:10.5px;line-height:1.3;color:#9fb0cf;';
+              r.append(n, t);
+              r.addEventListener('click', () => { sel.value = v; sel.dispatchEvent(new Event('change')); paint(); });
+              rows.push(r); list.appendChild(r);
+            });
+            sel.addEventListener('change', paint); paint();
+            wrap.append(head, list); return wrap;
+          };
+          const styleList = mkList('STYLE', styleSel, HeistGen.STYLE_DESC, 'Picks a style at random each time.');
+          const envList = mkList('ENVIRONMENT', envSel, HeistGen.ENV_DESC, 'Picks an environment at random each time.');
+          box.append(lbl('SIZE (cols x rows)'), sizeIn, styleList, envList, styleSel, envSel);
+          // The side column is only ~78px wide, so the options live in a centered panel opened from a button there
+          const panel = document.createElement('div');
+          panel.style.cssText = 'display:none;position:fixed;inset:0;z-index:70;background:rgba(5,8,14,.8);align-items:center;justify-content:center;padding:12px;';
+          const card = document.createElement('div');
+          card.style.cssText = 'width:100%;max-width:360px;max-height:92dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#141b29;border:1px solid #3b4a72;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;';
+          const ttl = document.createElement('strong'); ttl.textContent = 'Map options'; ttl.style.cssText = 'color:#ffe3a0;letter-spacing:.08em;';
+          const done = document.createElement('button'); done.type = 'button'; done.textContent = 'Done';
+          done.style.cssText = 'min-height:36px;padding:4px 12px;border-radius:8px;font-size:12px;font-weight:600;background:#255946;border:1px solid #3da37d;color:#d9fff0;align-self:flex-end;';
+          card.append(ttl, box, done);
+          panel.appendChild(card); document.body.appendChild(panel);
+          const optBtn = document.createElement('button'); optBtn.type = 'button'; optBtn.textContent = 'Map options';
+          const refreshOptBtn = () => { optBtn.title = 'Style: ' + styleSel.value + ' · Environment: ' + envSel.value; };
+          styleSel.addEventListener('change', refreshOptBtn); envSel.addEventListener('change', refreshOptBtn); refreshOptBtn();
+          optBtn.addEventListener('click', () => { panel.style.display = 'flex'; });
+          done.addEventListener('click', () => { panel.style.display = 'none'; });
+          panel.addEventListener('pointerdown', e => { if (e.target === panel) panel.style.display = 'none'; });
+          panel.addEventListener('keydown', e => e.stopPropagation());
+          R.appendChild(optBtn);
+        }
         for (const id of ['btnGenerate', 'btnAutoTest', 'btnExportMap', 'btnImportMap']) R.appendChild(document.getElementById(id));
         R.appendChild(chkPaths.closest('label'));
         sep('TOOLS', L);
@@ -11394,12 +11635,12 @@
       function campaignIntro(n) {
         const bossKind = BOSS_LEVELS[n];
         if (bossKind === 'boss3') {
-          return `Level ${n}/${CAMPAIGN_SIZE} - FINAL BOSS: THE DIRECTOR! 6 HP. When damaged, he activates his shield and summons scattered minions guarding pickups â collect ALL pickups to shatter the shield and strike again!`;
+          return `Level ${n}/${CAMPAIGN_SIZE} - FINAL BOSS: THE DIRECTOR! 6 HP. When damaged, he activates his shield and summons scattered minions guarding pickups — collect ALL pickups to shatter the shield and strike again!`;
         }
         if (bossKind) {
           const b = GUARD_KINDS[bossKind];
           const unit = b.baseKind || 'guard';
-          return `Level ${n}/${CAMPAIGN_SIZE} - MINI-BOSS: ${b.title} (${unit.toUpperCase()} class, ${b.hp} HP)! Backstab when open. On hit, it shields up and summons ${unit} minions that scatter pickups across the map â collect them all to break the shield!`;
+          return `Level ${n}/${CAMPAIGN_SIZE} - MINI-BOSS: ${b.title} (${unit.toUpperCase()} class, ${b.hp} HP)! Backstab when open. On hit, it shields up and summons ${unit} minions that scatter pickups across the map — collect them all to break the shield!`;
         }
         return `Level ${n}/${CAMPAIGN_SIZE} - ${levelNameEN(n)}. Collect every diamond (big ones count x3 but set off an alarm), then reach the EXIT.`;
       }
@@ -11473,11 +11714,52 @@
               if (d > bestD && d >= 10) { bestD = d; bx = x; by = y; }
             }
           }
+          // Boss arenas trade one ordinary patrol for two class-matched escorts.
+          const normalIndex = guardStarts.findIndex(gs => !gs.kind && !gs.elite);
+          if (normalIndex >= 0) guardStarts.splice(normalIndex, 1);
           if (bk === 'boss3') {
             guardStarts = [{ x: bx, y: by, kind: 'boss3' }];
+            // The Director gets one escort of every special weapon class.
+            const escortKinds = ['elite', 'burst', 'shotgun', 'ricochet', 'melee', 'homing', 'sniper', 'grenade'];
+            const used = new Set([`${bx},${by}`]);
+            for (let k = 0; k < escortKinds.length; k++) {
+              let spot = null;
+              for (let r = 4; r <= 14 && !spot; r++) for (let j = 0; j < 32 && !spot; j++) {
+                const a = (j / 32) * Math.PI * 2 + k * 0.31;
+                const x = Math.round(bx + Math.cos(a) * r), y = Math.round(by + Math.sin(a) * r);
+                const key = `${x},${y}`;
+                if (!isGuardWalkable(x, y) || used.has(key) || Math.hypot(x-playerStart.x,y-playerStart.y)<6) continue;
+                if (guardStarts.some(q => Math.hypot(q.x-x,q.y-y)<2.2)) continue;
+                spot = { x, y }; used.add(key);
+              }
+              if (spot) guardStarts.push({ ...spot, kind: escortKinds[k], bossEscort: true });
+            }
           } else {
+            const def = GUARD_KINDS[bk] || {};
+            const escortKind = def.baseKind && def.baseKind !== 'guard' ? def.baseKind : null;
             guardStarts.push({ x: bx, y: by, kind: bk });
+            // Place two extra guards using the boss's weapon/class, not extra boss entities.
+            let made = 0;
+            for (let r = 3; r <= 12 && made < 2; r++) for (let j = 0; j < 32 && made < 2; j++) {
+              const a = (j / 32) * Math.PI * 2 + made * 1.2;
+              const x = Math.round(bx + Math.cos(a) * r), y = Math.round(by + Math.sin(a) * r);
+              if (!isGuardWalkable(x, y) || Math.hypot(x-playerStart.x,y-playerStart.y)<6) continue;
+              if (guardStarts.some(q => Math.hypot(q.x-x,q.y-y)<2.0)) continue;
+              if (pickupStarts.some(q => q.x===x && q.y===y)) continue;
+              guardStarts.push({ x, y, ...(escortKind ? { kind: escortKind } : {}), bossEscort: true });
+              made++;
+            }
           }
+          // One extra stage-exclusive Big Pickup, using the same item as the map editor.
+          let specialSpot = null;
+          for (let r = 5; r <= 18 && !specialSpot; r++) for (let j = 0; j < 48 && !specialSpot; j++) {
+            const a = (j / 48) * Math.PI * 2 + 0.17;
+            const x = Math.round(bx + Math.cos(a) * r), y = Math.round(by + Math.sin(a) * r);
+            if (!isGuardWalkable(x, y) || Math.hypot(x-playerStart.x,y-playerStart.y)<5) continue;
+            if (pickupStarts.some(q => q.x===x && q.y===y) || guardStarts.some(q => Math.hypot(q.x-x,q.y-y)<2)) continue;
+            specialSpot = { x, y };
+          }
+          if (specialSpot) pickupStarts.push({ ...specialSpot, big: true });
           resetRun();
         }
         if (n === 17) {
@@ -11978,10 +12260,10 @@
           campaign.unlocked = CAMPAIGN_SIZE; codeOK = true; try { localStorage.setItem('heistCodeOK', '1'); } catch (e) {} saveCampaignProgress(); refreshCampaignUI(); refreshFast(); refreshMainMenu();
           inpCampCode.value = '';
           inpCampCode.style.borderColor = '#3da37d';
-          flashBtn(btnCampUnlock, lang === 'vi' ? 'ÄÃ£ má» khÃ³a!' : 'Unlocked!', 1500);
+          flashBtn(btnCampUnlock, lang === 'vi' ? 'Đã mở khóa!' : 'Unlocked!', 1500);
         } else {
           inpCampCode.style.borderColor = '#8a3a46';
-          flashBtn(btnCampUnlock, lang === 'vi' ? 'Sai mÃ£' : 'Wrong code', 1200);
+          flashBtn(btnCampUnlock, lang === 'vi' ? 'Sai mã' : 'Wrong code', 1200);
         }
         setTimeout(() => { inpCampCode.style.borderColor = ''; }, 1200);
       }
@@ -11992,7 +12274,7 @@
       let resetCount = 0, resetLast = 0, resetTimer = null;
       function resetConfirmCancel() {
         resetCount = 0; clearTimeout(resetTimer);
-        btnCampReset.textContent = lang === 'vi' ? 'XÃ³a tiáº¿n trÃ¬nh' : 'Reset progress';
+        btnCampReset.textContent = lang === 'vi' ? 'Xóa tiến trình' : 'Reset progress';
       }
       btnCampReset.addEventListener('click', () => {
         const now = performance.now();
@@ -12003,11 +12285,11 @@
         if (resetCount >= RESET_CLICKS) {
           campaign.unlocked = 1; campaign.cleared = {}; saveCampaignProgress(); refreshCampaignUI();
           resetConfirmCancel();
-          flashBtn(btnCampReset, lang === 'vi' ? 'ÄÃ£ xÃ³a!' : 'Progress deleted', 1500);
+          flashBtn(btnCampReset, lang === 'vi' ? 'Đã xóa!' : 'Progress deleted', 1500);
           return;
         }
         const left = RESET_CLICKS - resetCount;
-        btnCampReset.textContent = lang === 'vi' ? `Báº¥m nhanh thÃªm ${left} láº§n` : `Click ${left} more time${left > 1 ? 's' : ''} quickly`;
+        btnCampReset.textContent = lang === 'vi' ? `Bấm nhanh thêm ${left} lần` : `Click ${left} more time${left > 1 ? 's' : ''} quickly`;
         resetTimer = setTimeout(resetConfirmCancel, RESET_GAP_MS);
       });
       const lblCampFast = document.getElementById('lblCampFast'), chkCampFast = document.getElementById('chkCampFast');
@@ -12255,6 +12537,7 @@
           drawEditOverlay();
           if (camOn()) ctx.restore();
           drawVignette();
+          drawObjectiveMarker();
           drawBossHud();
           drawGameHud();
           if (camOn() && ((!bench.active && mode === 'play') || editFollowZoom())) drawMinimap();
