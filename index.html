@@ -363,10 +363,10 @@
       <button id="btnCampContinue" class="px-3 py-1 rounded-md text-xs font-semibold bg-[#255946] border border-[#3da37d] text-[#d9fff0] hover:bg-[#2e6e57] transition">Continue</button>
       <button id="btnCampNext" class="px-3 py-1 rounded-md text-xs font-semibold bg-[#1e2e55] border border-[#4a72d8] text-[#dfe8ff] hover:bg-[#27396a] transition disabled:opacity-40">Next level (N)</button>
       <label class="flex items-center gap-1.5 px-2 py-1 rounded-md text-xs bg-[#161c2a] border border-[#2c364d] cursor-pointer select-none">
-        <input type="checkbox" id="chkCampAuto" class="accent-[#3b6ef5] rounded" /> <span>Auto play campaign (cleared missions only)</span>
+        <input type="checkbox" id="chkCampAuto" class="accent-[#3b6ef5] rounded" /> <span>Auto play</span>
       </label>
       <label id="lblCampFast" class="items-center gap-1.5 px-2 py-1 rounded-md text-xs bg-[#2a2350] border border-[#7265c9] cursor-pointer select-none" style="display:none">
-        <input type="checkbox" id="chkCampFast" class="accent-[#7265c9] rounded" /> <span>Fast auto (code): any mission, auto-test speed</span>
+        <input type="checkbox" id="chkCampFast" class="accent-[#7265c9] rounded" /> <span>Fast auto (code): auto-test speed</span>
       </label>
       <input id="inpCampCode" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Code" class="w-28 px-2 py-1 rounded-md text-xs bg-[#0f1522] border border-[#34405c] text-[#e6ecff] outline-none focus:border-[#4a72d8]" />
       <button id="btnCampUnlock" class="px-2.5 py-1 rounded-md text-xs bg-[#1e2638] border border-[#34405c] hover:bg-[#29344d] transition">Unlock all</button>
@@ -454,14 +454,17 @@
 
   <!-- Live Auto-Test Stats Panel -->
   <div id="autoTestStats" class="hidden mt-2.5 w-full max-w-4xl px-3 py-2 rounded-lg bg-[#141b29] border border-[#2d3b59] text-xs text-[#cfe0ff] flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-    <span>Runs: <strong id="stRuns">0/&infin;</strong></span>
-    <span>Win Rate: <strong id="stWinRate">0.0%</strong></span>
-    <span>W/L/T: <strong id="stWLT">0/0/0</strong></span>
-    <span>Avg Time: <strong id="stAvgTime">0.0s</strong></span>
-    <span>Best Win: <strong id="stBestTime">-</strong></span>
-    <span>Diamonds: <strong id="stDiamonds">0</strong></span>
-    <span>Stuns: <strong id="stStuns">0</strong></span>
-    <span>Gadgets: <strong id="stGadgets">0</strong></span>
+    <span><span class="stLab" data-bi="Runs / Số lượt">Runs</span>: <strong id="stRuns">0/&infin;</strong></span>
+    <span><span class="stLab" data-bi="Win Rate / Tỷ lệ thắng">Win Rate</span>: <strong id="stWinRate">0.0%</strong></span>
+    <span><span class="stLab" data-bi="W/L/T / Thắng/Thua/Hết giờ">W/L/T</span>: <strong id="stWLT">0/0/0</strong></span>
+    <span><span class="stLab" data-bi="Avg Time / Thời gian TB">Avg Time</span>: <strong id="stAvgTime">0.0s</strong></span>
+    <span><span class="stLab" data-bi="Best Win / Thắng nhanh nhất">Best Win</span>: <strong id="stBestTime">-</strong></span>
+    <span><span class="stLab" data-bi="Diamonds / Kim cương">Diamonds</span>: <strong id="stDiamonds">0</strong></span>
+    <span><span class="stLab" data-bi="Stuns / Lần choáng">Stuns</span>: <strong id="stStuns">0</strong></span>
+    <span><span class="stLab" data-bi="Gadgets / Dụng cụ">Gadgets</span>: <strong id="stGadgets">0</strong></span>
+    <span><span class="stLab" data-bi="Death causes / Nguyên nhân chết">Death causes</span>: <strong id="stDeaths">-</strong></span>
+    <span><span class="stLab" data-bi="Death zones / Vùng chết">Death zones</span>: <strong id="stSpots">-</strong></span>
+    <button type="button" id="stCopy" data-bi="Copy stats / Sao chép" class="stLab px-2 py-1 rounded-md text-xs bg-[#1e2638] border border-[#34405c]">Copy stats</button>
   </div>
 
   <!-- Status & Controls Footer -->
@@ -610,7 +613,7 @@
       const MELEE_REACH = 0.8;
       const MELEE_TRIGGER = 2;      // distance (tiles) at which a melee guard starts its slash
       const MELEE_WINDUP = 0.6;     // seconds of wind-up before the slash lands (dodge out of reach!)
-      const MELEE_SLASH_REACH = 3;  // how far (tiles) the slash reaches when it lands
+      const MELEE_SLASH_REACH = 2;  // how far (tiles) the slash reaches when it lands
       const MELEE_TURN = 0.9;       // radians/second a melee guard can turn while charging (slow)
       const BOSS_SWING_WINDUP = 0.3;   // Iron Reaper's quick swing
       const BOSS_CHARGE_WINDUP = 0.4;  // planted before the charge (aim locks here)
@@ -722,8 +725,8 @@
       let runStuns = 0;
       let runGadgets = 0;
 
-      const DECOY_DURATION = 6.5;
-      const DECOY_COOLDOWN = 12.0;
+      const DECOY_DURATION = 9;
+      const DECOY_COOLDOWN = 9.0;
       const SOUND_MAKER_DURATION = 8.0;
       const SOUND_MAKER_COOLDOWN = 9.0;
       const SOUND_MAKER_RADIUS = 13.5;
@@ -783,6 +786,13 @@
         const gy = Math.floor(player.y);
         return inBounds(gx, gy) && grid[idx(gx, gy)] === BUSH;
       };
+      // Standing still in or right beside a bush: a guard that hasn't already spotted you doesn't notice you
+      const isStillByBush = g => {
+        if (g.sees || g.state === 'chase' || Math.hypot(player.vx || 0, player.vy || 0) >= 0.1) return false;
+        const gx = Math.floor(player.x), gy = Math.floor(player.y);
+        for (let y = gy - 1; y <= gy + 1; y++) for (let x = gx - 1; x <= gx + 1; x++) if (inBounds(x, y) && grid[idx(x, y)] === BUSH) return true;
+        return false;
+      };
       const getPlayerBushCell = () => {
         const gx = Math.floor(player.x);
         const gy = Math.floor(player.y);
@@ -822,7 +832,7 @@
         // toolbar / editor
         'Play': 'Ch\u01A1i', 'Edit map': 'S\u1EEDa b\u1EA3n \u0111\u1ED3', 'clear Lv': 'qua m\u00E0n', 'Reset to default map': '\u0110\u1EB7t l\u1EA1i b\u1EA3n \u0111\u1ED3 m\u1EB7c \u0111\u1ECBnh',
         'Auto play (smart)': 'T\u1EF1 \u0111\u1ED9ng ch\u01A1i (th\u00F4ng minh)', 'Show guess map': 'Hi\u1EC7n b\u1EA3n \u0111\u1ED3 d\u1EF1 \u0111o\u00E1n', 'Campaign': 'Chi\u1EBFn d\u1ECBch',
-        '\u2715 Close': '\u2715 \u0110\u00F3ng', 'Next level (N)': 'M\u00E0n k\u1EBF ti\u1EBFp (N)', 'Auto play campaign (cleared missions only)': 'T\u1EF1 \u0111\u1ED9ng ch\u01A1i chi\u1EBFn d\u1ECBch (ch\u1EC9 m\u00E0n \u0111\u00E3 v\u01B0\u1EE3t)',
+        '\u2715 Close': '\u2715 \u0110\u00F3ng', 'Next level (N)': 'M\u00E0n k\u1EBF ti\u1EBFp (N)', 'Auto play': 'T\u1EF1 \u0111\u1ED9ng ch\u01A1i',
         'Unlock all': 'M\u1EDF kh\u00F3a t\u1EA5t c\u1EA3', 'Reset progress': 'X\u00F3a ti\u1EBFn tr\u00ECnh',
         'Levels 10, 20 and 30 are boss fights: stab the boss from behind while it is rooted after an attack (its armor blocks hits right after each stun). The Juggernaut (10) summons smaller copies of itself and the Ricochet Queen (20) calls in plain ricochet guards each time you hit them. The EXIT stays locked until the boss is down. The Director (30) fights alone, is huge (2x2), and every hit you land summons 1, 2, 3, 4, 5 guard points of minions (normal guard = 1 point, special guard = 2 points) that die to a single stab.':
           'M\u00E0n 10, 20 v\u00E0 30 l\u00E0 tr\u1EADn tr\u00F9m: \u0111\u00E2m tr\u00F9m t\u1EEB ph\u00EDa sau khi n\u00F3 \u0111\u1EE9ng y\u00EAn sau m\u1ED9t \u0111\u00F2n t\u1EA5n c\u00F4ng (gi\u00E1p ch\u1EB7n \u0111\u00F2n ngay sau m\u1ED7i l\u1EA7n cho\u00E1ng). \u0110\u1EA1i L\u1EF1c S\u0129 (10) tri\u1EC7u h\u1ED3i b\u1EA3n sao nh\u1ECF, c\u00F2n N\u1EEF Ho\u00E0ng \u0110\u1EA1n N\u1EA3y (20) g\u1ECDi l\u00EDnh \u0111\u1EA1n n\u1EA3y th\u01B0\u1EDDng m\u1ED7i khi b\u1EA1n \u0111\u00E1nh tr\u00FAng. L\u1ED1i tho\u00E1t v\u1EABn kh\u00F3a cho \u0111\u1EBFn khi h\u1EA1 \u0111\u01B0\u1EE3c tr\u00F9m. Gi\u00E1m \u0110\u1ED1c (30) chi\u1EBFn \u0111\u1EA5u m\u1ED9t m\u00ECnh, r\u1EA5t to l\u1EDBn (2x2), m\u1ED7i \u0111\u00F2n b\u1EA1n tr\u00FAng s\u1EBD tri\u1EC7u h\u1ED3i 1, 2, 3, 4, 5 \u0111i\u1EC3m l\u00EDnh ph\u1EE5 (l\u00EDnh th\u01B0\u1EDDng = 1 \u0111i\u1EC3m, l\u00EDnh \u0111\u1EB7c bi\u1EC7t = 2 \u0111i\u1EC3m), m\u1ED7i t\u00EAn ch\u1EBFt sau m\u1ED9t nh\u00E1t \u0111\u00E2m.',
@@ -968,6 +978,7 @@
         if (mmHow.dataset.en === undefined) mmHow.dataset.en = mmHow.innerHTML;
         mmHow.innerHTML = lang === 'vi' ? VI_HOW : mmHow.dataset.en;
         domTranslate();
+        renderAutoTestStats();
         shCache.clear();
         refreshMainMenu();
         refreshCampaignUI();
@@ -4695,6 +4706,7 @@
         const dist = Math.hypot(player.x - g.x, player.y - g.y);
         if (dist >= guardSight(g) || !inVisionCone(g, player.x, player.y)) return false;
         if (!hasLineOfSight(g.x, g.y, player.x, player.y)) return false;
+        if (!isPlayerInBush() && isStillByBush(g)) return false;
         if (isPlayerInBush()) {
           const bushKey = getPlayerBushCell();
           const witnessed = !!(bushKey && g.witnessedBushes && g.witnessedBushes[bushKey] > simTime);
@@ -4706,7 +4718,7 @@
       function canSeeDecoy(g) {
         if (g.dead || !decoy || decoy.life <= 0 || (g.stunTimer || 0) > 0) return false;
         const dist = Math.hypot(decoy.x - g.x, decoy.y - g.y);
-        return dist < (g.sight || SIGHT_RANGE) * 1.15 && inVisionCone(g, decoy.x, decoy.y) && hasLineOfSight(g.x, g.y, decoy.x, decoy.y);
+        return dist < (g.sight || SIGHT_RANGE) * 1.4 && hasLineOfSight(g.x, g.y, decoy.x, decoy.y);
       }
 
       function deployDecoy() {
@@ -4754,19 +4766,22 @@
 
         if (decoy) {
           decoy.life -= dt;
-          decoy.moveTimer -= dt;
-          if (decoy.moveTimer <= 0) {
-            decoy.moveTimer = 0.65 + Math.random() * 0.65;
-            const ang = Math.random() * Math.PI * 2;
-            decoy.vx = Math.cos(ang) * (PLAYER_SPEED * 0.55);
-            decoy.vy = Math.sin(ang) * (PLAYER_SPEED * 0.55);
+          // steer away early: take the smallest turn that leaves clear floor ahead
+          const speed = Math.hypot(decoy.vx, decoy.vy) || PLAYER_SPEED * 0.65, head = Math.atan2(decoy.vy, decoy.vx);
+          const clear = a => [0.4, 0.8, 1.2].every(k => canPlayerOccupy(decoy.x + Math.cos(a) * k, decoy.y + Math.sin(a) * k, 0.4));
+          if (!clear(head)) {
+            const turn = [0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2, 1.57, -1.57, 2.2, -2.2, Math.PI].find(t => clear(head + t));
+            if (turn !== undefined) {
+              const a = head + Math.max(-9 * dt, Math.min(9 * dt, turn));
+              decoy.vx = Math.cos(a) * speed; decoy.vy = Math.sin(a) * speed;
+            }
           }
           const nx = decoy.x + decoy.vx * dt;
           if (canPlayerOccupy(nx, decoy.y, 0.25)) decoy.x = nx;
-          else decoy.vx *= -1;
+          else decoy.vx *= 0.3;
           const ny = decoy.y + decoy.vy * dt;
           if (canPlayerOccupy(decoy.x, ny, 0.25)) decoy.y = ny;
-          else decoy.vy *= -1;
+          else decoy.vy *= 0.3;
           if (decoy.life <= 0) decoy = null;
         }
 
@@ -4990,7 +5005,7 @@
             if (gameState === 'playing' && Math.hypot(px - c * t, py - sn * t) < SNIPER_HIT_R) {
               gameState = 'lost'; playerPopped = true;
               if (!bench.active) sfx.lose();
-              setStatus('Sniped by The Director! Press R to try again.');
+              deathCause = 'Boss sniper / Bắn tỉa (boss)'; setStatus('Sniped by The Director! Press R to try again.');
             }
           });
           fireTime = 0.55;
@@ -5046,7 +5061,7 @@
           fireTime = (waves - 1) * 0.5;
         } else if (atk.name === 'slam') {
           if (Math.hypot(player.x - g.x, player.y - g.y) < DIRECTOR_SLAM_R + 0.05) {
-            killPlayer('Crushed by the Director\'s slam! Press R to try again.');
+            deathCause = 'Boss slam / Boss dậm đất'; killPlayer('Crushed by the Director\'s slam! Press R to try again.');
           }
           const n = rage ? 20 : 14;
           const base = Math.random() * Math.PI * 2;
@@ -5346,7 +5361,7 @@
             g.vx = Math.cos(atk.ang) * sp;
             g.vy = Math.sin(atk.ang) * sp;
             if (Math.hypot(player.x - g.x, player.y - g.y) < g.r + 0.24) {
-              killPlayer('Run over by The Director! Press R to try again.');
+              deathCause = 'Boss charge / Boss lao vào'; killPlayer('Run over by The Director! Press R to try again.');
               return;
             }
             const crashed = res.hitX || res.hitY;
@@ -5643,7 +5658,10 @@
         return collectedDiamonds >= totalDiamonds && !bossesAlive();
       }
 
+      // winding up a slash or a charge: can't be stunned
+      const isCharging = g => (g.slashT || 0) > 0 || (g.chargeT || 0) > 0 || (g.dashT || 0) > 0;
       function applyStunTo(g) {
+        if (isCharging(g)) return;
         if (g.minion) {
           g.dead = true;
           g.hp = 0;
@@ -5764,8 +5782,9 @@
 
       function tryAutoBackstab() {
         if (strikeCooldown > 0 || gameState !== 'playing') return;
+        if (isPlayerInBush() && Math.hypot(player.vx || 0, player.vy || 0) < 0.1) return; // staying hidden
         for (const g of guards) {
-          if (g.dead || (g.stunTimer || 0) > 0) continue;
+          if (g.dead || (g.stunTimer || 0) > 0 || isCharging(g)) continue;
           const d = Math.hypot(g.x - player.x, g.y - player.y);
           if (d <= strikeReach(g) * 0.96 && isBehindGuard(g) && hasLineOfSight(player.x, player.y, g.x, g.y) && !(g.boss && g.shield > 0)) {
             strikeCooldown = STRIKE_COOLDOWN;
@@ -5832,7 +5851,10 @@
         strikeFlashTimer = 0.22;
         strikeFlashPos = { x: targetGuard.x, y: targetGuard.y };
 
-        if (isBehindGuard(targetGuard) && targetGuard.boss && targetGuard.shield > 0) {
+        if (isCharging(targetGuard)) {
+          setStatus('CLANG! It is winding up an attack and can\'t be stunned.');
+          return false;
+        } else if (isBehindGuard(targetGuard) && targetGuard.boss && targetGuard.shield > 0) {
           setStatus('CLANG! The boss armor is up - wait for it to drop, then stab it from behind again.');
           return false;
         } else if (isBehindGuard(targetGuard)) {
@@ -5924,7 +5946,7 @@
         for (let y = 0; y < ROWS; y++) {
           for (let x = 0; x < COLS; x++) {
             const i = idx(x, y);
-            baseProb[i] = (isBotWalkable(x, y) && !inAnyGuardSight(x, y))
+            baseProb[i] = (isBotWalkable(x, y) && !inAnyGuardSight(x, y) && !(grid[i] === BUSH && checkedAt[i] >= 0 && simTime - checkedAt[i] < 20))
               ? hideScore[i] * (1 + WANDER_HEAT_RATE * Math.max(0, simTime - Math.max(checkedAt[i], 0)))
               : 0;
           }
@@ -6005,7 +6027,7 @@
               if (forward > 0) weight *= 1 + 1.8 * Math.exp(-(lateral * lateral) / 10) * Math.min(1, forward / 5);
               else weight *= 0.35;
             }
-            if (checkedAt[i] > f.t) weight *= 0.08;
+            if (checkedAt[i] > f.t) weight *= grid[i] === BUSH ? 0 : 0.08; // a bush a guard has looked at counts as checked
             alertGuess[i] = weight;
           }
         }
@@ -6770,7 +6792,7 @@
             if (gameState === 'playing' && Math.hypot(px - c * proj, py - sn * proj) < SNIPER_HIT_R * 0.82) {
               gameState = 'lost'; playerPopped = true;
               if (!bench.active) sfx.lose();
-              setStatus('Sniped by Deadeye Overlord! Press R to try again.');
+              deathCause = 'Boss sniper / Bắn tỉa (boss)'; setStatus('Sniped by Deadeye Overlord! Press R to try again.');
             }
           };
           g.dQueue = g.dQueue || [];
@@ -6891,7 +6913,7 @@
           gameState = 'lost';
           playerPopped = true;
           if (!bench.active) sfx.lose();
-          setStatus('Sniped! The laser locks onto where you are heading - change direction after it locks. Press R to try again.');
+          deathCause = 'Sniper / Bắn tỉa'; setStatus('Sniped! The laser locks onto where you are heading - change direction after it locks. Press R to try again.');
         }
       }
       function drawSniperLaser(g) {
@@ -6973,7 +6995,7 @@
           gameState = 'lost';
           playerPopped = true;
           if (!bench.active) sfx.lose();
-          setStatus('Blown up by a grenade! Leave the red circle, or put a wall between you and the blast. Press R to try again.');
+          deathCause = 'Grenade / Lựu đạn'; setStatus('Blown up by a grenade! Leave the red circle, or put a wall between you and the blast. Press R to try again.');
         }
       }
       function updateGrenades(dt) {
@@ -7217,13 +7239,13 @@
           const prevSees = !!g.sees;
           if (bushKey && (g.stunTimer || 0) <= 0) {
             const dist = Math.hypot(player.x - g.x, player.y - g.y);
-            if ((prevSees || (g.noticeTimer || 0) > 0) && dist < (g.sight || SIGHT_RANGE) + 1.5 && hasLineOfSight(g.x, g.y, player.x, player.y)) {
+            if (prevSees && dist < (g.sight || SIGHT_RANGE) + 1.5 && hasLineOfSight(g.x, g.y, player.x, player.y)) {
               g.witnessedBushes = g.witnessedBushes || {};
               g.witnessedBushes[bushKey] = simTime + ALERT_TIME * 1.4;
             }
           }
           // Bumping into the player (e.g. walking into a bush they hide in) aggroes the guard instantly
-          const bump = (g.stunTimer || 0) <= 0 && !g.spawnT && Math.hypot(player.x - g.x, player.y - g.y) < GUARD_RADIUS + 0.3;
+          const bump = (g.stunTimer || 0) <= 0 && !g.spawnT && !isStillByBush(g) && Math.hypot(player.x - g.x, player.y - g.y) < GUARD_RADIUS + 0.3;
           const rawSees = bump || canSeePlayer(g);
           if (bump) {
             g.noticeTimer = GUARD_NOTICE_TIME * (g.noticeMul || 1);
@@ -7759,7 +7781,10 @@
       const AP_RISK_RAMP = 18;
       const simOn = () => !menuOpen && (mode === 'play' || (mode === 'edit' && autoPlay));
 
+      // stats text is stored as "English / Vietnamese"; show the one matching the language setting
+      const biText = t => t.split(' / ')[lang === 'vi' ? 1 : 0] || t;
       function renderAutoTestStats(show = null) {
+        document.querySelectorAll('#autoTestStats .stLab').forEach(e => { e.textContent = biText(e.dataset.bi); });
         const panel = document.getElementById('autoTestStats');
         if (!panel) return;
         const visible = show !== null ? show : (bench.active || bench.runs > 0 || panel.dataset.persisted === '1');
@@ -7779,10 +7804,50 @@
         document.getElementById('stDiamonds').textContent = String(bench.totalDiamonds);
         document.getElementById('stStuns').textContent = String(bench.totalStuns);
         document.getElementById('stGadgets').textContent = String(bench.totalGadgets);
+        document.getElementById('stDeaths').textContent = Object.entries(bench.runs ? bench.deaths || {} : {})
+          .sort((a, b) => b[1] - a[1]).map(([k, n]) => `${biText(k)} ${n} (${Math.round(n / bench.losses * 100)}%)`).join(', ') || '-';
+        document.getElementById('stSpots').textContent = Object.entries(bench.runs ? bench.spots || {} : {})
+          .sort((a, b) => b[1] - a[1]).map(([k, n]) => `${biText(k)} ${n} (${Math.round(n / bench.losses * 100)}%)`).join(', ') || '-';
+        document.getElementById('stCopy').onclick = e => {
+          const btn = e.currentTarget;
+          const txt = [['Runs / Số lượt', 'stRuns'], ['Win Rate / Tỷ lệ thắng', 'stWinRate'], ['W/L/T / Thắng/Thua/Hết giờ', 'stWLT'], ['Avg Time / Thời gian TB', 'stAvgTime'], ['Best Win / Thắng nhanh nhất', 'stBestTime'],
+            ['Diamonds / Kim cương', 'stDiamonds'], ['Stuns / Lần choáng', 'stStuns'], ['Gadgets / Dụng cụ', 'stGadgets'], ['Death causes / Nguyên nhân chết', 'stDeaths'], ['Death zones / Vùng chết', 'stSpots']]
+            .map(([k, id]) => `${biText(k)}: ${document.getElementById(id).textContent}`).join('\n');
+          const done = () => { btn.textContent = biText('Copied / Đã copy'); setTimeout(() => { btn.textContent = biText('Copy stats / Sao chép'); }, 1200); };
+          const fallback = () => {
+            const a = document.createElement('textarea'); a.value = txt; document.body.appendChild(a); a.select();
+            const ok = document.execCommand('copy'); a.remove();
+            if (ok) done();
+          };
+          if (navigator.clipboard) navigator.clipboard.writeText(txt).then(done, fallback); else fallback();
+        };
       }
 
       // Single unified finalizeBenchRun function
+      let deathCause = '';
+      const AP_ACTION_VI = {
+        'running to bush': 'đang chạy tới bụi', 'waiting in hiding': 'đang trốn chờ', 'no route': 'không có đường',
+        'heading to exit': 'đang tới cửa ra', 'grabbing diamond': 'đang lấy kim cương', 'stunning guard': 'đang đâm choáng lính',
+        'breaking the aim': 'đang tránh ngắm bắn', 'dashing to exit': 'lao ra cửa', 'risking a diamond': 'liều lấy kim cương',
+        'risking a stun': 'liều đâm choáng', 'breaking out': 'đang phá vây', 'hiding': 'đang nấp', 'risking it': 'đang liều'
+      };
       function finalizeBenchRun(outcome) {
+        if (bench.runs === 0) { bench.deaths = {}; bench.spots = {}; }
+        if (outcome !== 'won' && outcome !== 'timeout') {
+          const k = deathCause || 'Other / Khác';
+          bench.deaths[k] = (bench.deaths[k] || 0) + 1;
+          // where and how it died: terrain around the player, and what auto play was doing
+          const free = (dx, dy) => canPlayerOccupy(player.x + dx, player.y + dy, 0.26) && !blockedByBig(player.x + dx, player.y + dy);
+          const l = free(-1, 0), r = free(1, 0), u = free(0, -1), d = free(0, 1), open = l + r + u + d;
+          const terrain = open <= 1 ? 'Dead end / Ngõ cụt' : open === 2 && ((l && r) || (u && d)) ? 'Narrow hall / Hành lang hẹp' : open === 2 ? 'Wall corner / Góc tường' : 'Open area / Chỗ trống';
+          const around = guards.filter(g => !g.dead && (g.stunTimer || 0) <= 0 && Math.hypot(g.x - player.x, g.y - player.y) < 5).length;
+          const tags = [terrain, around >= 2 ? 'Surrounded, 2+ near / bị vây (2+ lính gần)' : around === 1 ? '1 guard near / 1 lính gần' : 'Shot from afar / bị bắn từ xa',
+            'Doing: ' + (ap.action || '?') + ' / Lúc: ' + (AP_ACTION_VI[ap.action] || ap.action || '?')];
+          if (Math.hypot(player.vx || 0, player.vy || 0) < 0.1) tags.push('Still or blocked / đang đứng yên/bị chặn');
+          if (isPlayerInBush()) tags.push('In bush / trong bụi');
+          for (const t of tags) bench.spots[t] = (bench.spots[t] || 0) + 1;
+        }
+        deathCause = '';
         bench.runs++;
         bench.totalTime += simTime;
         bench.totalDiamonds += collectedDiamonds;
@@ -7813,1577 +7878,409 @@
         setStatus(`Auto-test ${bench.runs}/${targetLabel} (${bench.wins}W ${bench.losses}L ${bench.timeouts}T) — running next map...`);
       }
 
-      function apWitnessAt(victim, x, y, reach) {
-        return guards.some(other =>
-          other !== victim && !other.dead && (other.stunTimer || 0) <= 0 &&
-          Math.hypot(x - other.x, y - other.y) <= (reach || (other.sight || SIGHT_RANGE) * 0.8) &&
-          hasLineOfSight(other.x, other.y, x, y)
-        );
+      // Auto play: the main-menu thief. Diamonds first, then the exit, on a smoothed route with limited turning.
+      function apPlan() {
+        const N = COLS * ROWS, cost = new Array(N).fill(Infinity), from = new Array(N).fill(-1), done = new Uint8Array(N);
+        const live = guards.filter(g => !g.dead && (g.stunTimer || 0) <= 0);
+        const danger = (x, y) => live.reduce((d, g) => {
+          const r = Math.hypot(g.x - x, g.y - y);
+          if (r < 2.5) d += 8;
+          if (r < (g.sight || SIGHT_RANGE) + 1 && inVisionCone(g, x, y) && hasLineOfSight(g.x, g.y, x, y)) d += 25;
+          return d;
+        }, 0);
+        const start = Math.floor(player.y) * COLS + Math.floor(player.x), open = [[0, start]];
+        const want = new Set(pickups.filter(p => !p.collected).map(p => p.y * COLS + p.x));
+        const toExit = !want.size && exitOpen();
+        cost[start] = 0;
+        let target = -1;
+        const push = (c, i) => { open.push([c, i]); let k = open.length - 1; while (k > 0) { const u = (k - 1) >> 1; if (open[u][0] <= open[k][0]) break; [open[u], open[k]] = [open[k], open[u]]; k = u; } };
+        const pop = () => { const top = open[0], last = open.pop(); if (open.length) { open[0] = last; let k = 0; for (;;) { let c = 2 * k + 1; if (c >= open.length) break; if (c + 1 < open.length && open[c + 1][0] < open[c][0]) c++; if (open[k][0] <= open[c][0]) break; [open[k], open[c]] = [open[c], open[k]]; k = c; } } return top; };
+        while (open.length) {
+          const [, i] = pop();
+          if (done[i]) continue;
+          done[i] = 1;
+          if (want.has(i) || (toExit && grid[i] === EXIT)) { target = i; break; }
+          const x = i % COLS, y = (i - x) / COLS;
+          for (const [ox, oy] of DIRS4) {
+            const nx = x + ox, ny = y + oy, j = ny * COLS + nx;
+            if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS || done[j] || !canPlayerOccupy(nx + 0.5, ny + 0.5, 0.26) || blockedByBig(nx + 0.5, ny + 0.5)) continue;
+            const brave = ap.riskUntil > simTime && ap.riskUntil < simTime + 3 ? 0.08 : 1;
+            const c = cost[i] + 1 + danger(nx + 0.5, ny + 0.5) * brave;
+            if (c < cost[j]) { cost[j] = c; from[j] = i; push(c, j); }
+          }
+        }
+        ap.path = [];
+        for (let i = target; i >= 0 && i !== start; i = from[i]) ap.path.unshift([i % COLS, Math.floor(i / COLS)]);
+        ap.action = target < 0 ? 'no route' : toExit ? 'heading to exit' : 'grabbing diamond';
+      }
+      function apSegmentSafe(x, y) {
+        const n = Math.max(1, Math.ceil(Math.hypot(x - player.x, y - player.y) / 0.2));
+        for (let i = 1; i <= n; i++) {
+          const px = player.x + (x - player.x) * i / n, py = player.y + (y - player.y) * i / n;
+          if (!canPlayerOccupy(px, py, 0.3) || blockedByBig(px, py)) return false;
+          if (guards.some(g => !g.dead && (g.stunTimer || 0) <= 0 && Math.hypot(g.x - px, g.y - py) < (g.sight || SIGHT_RANGE) + 0.5 &&
+              inVisionCone(g, px, py) && hasLineOfSight(g.x, g.y, px, py))) return false;
+        }
+        return true;
+      }
+      function apSmoothDir(vx, vy, dt) {
+        const want = Math.atan2(vy, vx);
+        const fresh = ap.headingT === undefined || Math.abs(simTime - ap.headingT) > 0.15; // after a dodge or a pause, don't ease from an old heading
+        let h = fresh ? want : ap.heading;
+        const diff = Math.atan2(Math.sin(want - h), Math.cos(want - h)), max = 12 * dt;
+        h += Math.max(-max, Math.min(max, diff));
+        const nx = player.x + Math.cos(h) * PLAYER_SPEED * dt * 2, ny = player.y + Math.sin(h) * PLAYER_SPEED * dt * 2;
+        if (!canPlayerOccupy(nx, ny, 0.26) || blockedByBig(nx, ny)) h = want; // never let the curve clip a wall
+        ap.heading = h; ap.headingT = simTime;
+        return { dx: Math.cos(h), dy: Math.sin(h) };
       }
 
-      function buildDangerMap() {
-        const d = new Float32Array(COLS * ROWS);
+      // Breadth-first search of nearby walkable routes for the closest spot no guard can see
+      function apFindHide() {
+        const live = guards.filter(g => !g.dead && (g.stunTimer || 0) <= 0);
+        const start = Math.floor(player.y) * COLS + Math.floor(player.x);
+        const from = new Map([[start, -1]]), queue = [[start, 0]];
+        let pick = start, far = -1;
+        for (let q = 0; q < queue.length; q++) {
+          const [i, depth] = queue[q], x = i % COLS, y = (i - x) / COLS, cx = x + 0.5, cy = y + 0.5;
+          const gap = live.reduce((m, g) => Math.min(m, Math.hypot(g.x - cx, g.y - cy)), 99);
+          const hidden = gap > 2.5 && live.every(g => grid[i] === BUSH || Math.hypot(g.x - cx, g.y - cy) > (g.sight || SIGHT_RANGE) + 2 || !hasLineOfSight(g.x, g.y, cx, cy));
+          if (hidden) { pick = i; break; }
+          if (gap > far) { far = gap; pick = i; } // fallback: the spot farthest from every guard
+          if (depth >= 14) continue;
+          for (const [ox, oy] of DIRS4) {
+            const nx = x + ox, ny = y + oy, j = ny * COLS + nx;
+            if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS || from.has(j) || !canPlayerOccupy(nx + 0.5, ny + 0.5, 0.26) || blockedByBig(nx + 0.5, ny + 0.5)) continue;
+            if (live.some(g => Math.hypot(g.x - nx - 0.5, g.y - ny - 0.5) < 1.2)) continue; // never retreat through a guard
+            from.set(j, i); queue.push([j, depth + 1]);
+          }
+        }
+        const path = [];
+        for (let i = pick; i >= 0 && i !== start; i = from.get(i)) path.unshift([i % COLS, Math.floor(i / COLS)]);
+        return path;
+      }
+
+      // Guards closing in: always move, towards the open tile with the most distance and exits
+      function apBreakOut(aimer) {
+        const live = guards.filter(g => !g.dead && (g.stunTimer || 0) <= 0);
+        const free = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS && canPlayerOccupy(x + 0.5, y + 0.5, 0.26) && !blockedByBig(x + 0.5, y + 0.5);
+        const gapAt = (x, y) => live.reduce((m, g) => Math.min(m, Math.hypot(g.x - x - 0.5, g.y - y - 0.5)), 12);
+        const start = Math.floor(player.y) * COLS + Math.floor(player.x);
+        const from = new Map([[start, -1]]), queue = [[start, 0]];
+        const roomy = apHasRoom(), gems = pickups.filter(p => !p.collected);
+        const toGem = (x, y) => gems.length ? gems.reduce((m, p) => Math.min(m, Math.abs(p.x - x) + Math.abs(p.y - y)), Infinity) : 0;
+        let pick = -1, best = -Infinity;
+        for (let q = 0; q < queue.length; q++) {
+          const [i, depth] = queue[q], x = i % COLS, y = (i - x) / COLS;
+          if (i !== start) {
+            const exits = DIRS4.filter(([ox, oy]) => free(x + ox, y + oy)).length;
+            const seen = live.some(g => Math.hypot(g.x - x - 0.5, g.y - y - 0.5) < (g.sight || SIGHT_RANGE) + 1 && hasLineOfSight(g.x, g.y, x + 0.5, y + 0.5));
+            // dead-end test: how much ground lies beyond this tile without coming back towards the guards
+            const gap = gapAt(x, y), seenOn = new Set([i]), onward = [[x, y, 0]];
+            for (let n = 0; n < onward.length && onward.length < 24; n++) {
+              const [ax, ay, steps] = onward[n];
+              if (steps >= 6) continue;
+              for (const [ox, oy] of DIRS4) {
+                const bx = ax + ox, by = ay + oy, k = by * COLS + bx;
+                if (!seenOn.has(k) && free(bx, by) && gapAt(bx, by) >= gap - 1) { seenOn.add(k); onward.push([bx, by, steps + 1]); }
+              }
+            }
+            const covered = aimer && !hasLineOfSight(aimer.x, aimer.y, x + 0.5, y + 0.5) ? 6 : 0; // round a corner
+            const score = covered + Math.min(onward.length, 24) * 0.35 + gap + exits * 0.6 + (seen || roomy ? 0 : 5) - depth * 0.2 - toGem(x, y) * 0.35;
+            if (score > best) { best = score; pick = i; }
+          }
+          if (depth >= 16) continue;
+          for (const [ox, oy] of DIRS4) {
+            const nx = x + ox, ny = y + oy, j = ny * COLS + nx;
+            if (from.has(j) || !free(nx, ny) || gapAt(nx, ny) < 1.2) continue;
+            from.set(j, i); queue.push([j, depth + 1]);
+          }
+        }
+        const path = [];
+        for (let i = pick; i >= 0 && i !== start; i = from.get(i)) path.unshift([i % COLS, Math.floor(i / COLS)]);
+        return path;
+      }
+
+      // Flanked = two nearby guards on opposite sides; pressed = idle while a guard that has us in line is close
+      function apCornered() {
+        const near = guards.filter(g => !g.dead && (g.stunTimer || 0) <= 0 && Math.hypot(g.x - player.x, g.y - player.y) < 7);
+        const flanked = near.some((a, i) => near.slice(i + 1).some(b => (a.x - player.x) * (b.x - player.x) + (a.y - player.y) * (b.y - player.y) < 0 &&
+          (a.sees || b.sees || a.state === 'chase' || b.state === 'chase')));
+        const pressed = !ap.path.length && near.some(g => g.sees || g.state === 'chase' || hasLineOfSight(g.x, g.y, player.x, player.y));
+        return flanked || pressed;
+      }
+
+      // Open space: most directions are free for a couple of steps, so dodging beats hiding
+      function apHasRoom() {
+        let open = 0;
+        for (let i = 0; i < 8; i++) {
+          const dx = Math.cos(i * Math.PI / 4), dy = Math.sin(i * Math.PI / 4);
+          if ([0.5, 1, 1.5].every(k => canPlayerOccupy(player.x + dx * k, player.y + dy * k, 0.26) && !blockedByBig(player.x + dx * k, player.y + dy * k))) open++;
+        }
+        return open >= 4;
+      }
+
+      // An aiming guard: stab it if there is time, else run in one committed direction until the aim ends
+      function apAnswerAim() {
+        const g = guards.filter(o => !o.dead && (o.stunTimer || 0) <= 0 && o.windingUp &&
+            Math.hypot(o.x - player.x, o.y - player.y) < (o.sight || SIGHT_RANGE) + 4)
+          .sort((a, b) => a.windupTimer - b.windupTimer)[0];
+        if (!g) return null;
+        const gx = g.x - player.x, gy = g.y - player.y, d = Math.hypot(gx, gy) || 1;
+        if (isBehindGuard(g) && !(g.boss && g.shield > 0) && strikeCooldown <= Math.max(0, g.windupTimer) &&
+            (d - strikeReach(g) * 0.9) / PLAYER_SPEED < g.windupTimer && hasClearCorridor(player.x, player.y, g.x, g.y, 0.26)) {
+          ap.action = 'stunning guard';
+          return { dx: gx / d, dy: gy / d };
+        }
+        ap.action = 'breaking the aim';
+        // follow a real route out (never a straight back-pedal), and hold it so it doesn't dither
+        if (!(ap.breakAt > simTime && ap.breakAt < simTime + 1) || !ap.path.length) {
+          ap.path = apBreakOut(g); ap.breakAt = ap.hideUntil = simTime + 0.6;
+        }
+        return null;
+      }
+
+      // Worth the risk: a diamond or the open exit is right there, so dash for it instead of dodging
+      function apGrab() {
+        const goals = pickups.filter(p => !p.collected).map(p => ({ x: p.x + 0.5, y: p.y + 0.5, max: 4, what: 'diamond' }));
+        if (exitOpen()) {
+          const i = grid.indexOf(EXIT);
+          if (i >= 0) goals.push({ x: i % COLS + 0.5, y: Math.floor(i / COLS) + 0.5, max: 6, what: 'exit' });
+        }
+        const near = goals.map(q => ({ ...q, d: Math.hypot(q.x - player.x, q.y - player.y) }))
+          .filter(q => q.d < q.max && q.d > 0.05 && hasClearCorridor(player.x, player.y, q.x, q.y, 0.26) &&
+            !guards.some(g => !g.dead && (g.stunTimer || 0) <= 0 && (Math.hypot(g.x - q.x, g.y - q.y) < 1.2 ||
+              (q.what === 'diamond' && g.windingUp && g.windupTimer + 0.35 < q.d / PLAYER_SPEED))))
+          .sort((a, b) => a.d - b.d)[0];
+        if (!near) return null;
+        ap.action = near.what === 'exit' ? 'dashing to exit' : 'risking a diamond';
+        return { dx: (near.x - player.x) / near.d, dy: (near.y - player.y) / near.d };
+      }
+
+      // Sidestep incoming bullets, choosing the safe direction closest to the route
+      function apGadgets() {
+        const live = guards.filter(g => !g.dead && (g.stunTimer || 0) <= 0);
+        const seen = live.some(g => g.sees);
+        // just cut off from view: release the decoy
+        if (seen) ap.seenAt = simTime;
+        else if (decoyCooldown <= 0 && simTime - ap.seenAt >= 0 && simTime - ap.seenAt < 0.6) {
+          deployDecoy();
+          ap.seenAt = -9;
+        }
+        // chased and a wall corner is at most one second away: drop the sound maker at its own feet
+        const chased = seen || simTime - ap.seenAt >= 0 && simTime - ap.seenAt < 1;
+        if (!chased || soundMakerCooldown > 0) return;
+        // the corner is the last waypoint still in a straight line before a wall gets in the way
+        const k = ap.path.findIndex(([x, y]) => !hasClearCorridor(player.x, player.y, x + 0.5, y + 0.5, 0.26));
+        if (k < 1) return;
+        const [cx, cy] = ap.path[k - 1];
+        if (Math.hypot(cx + 0.5 - player.x, cy + 0.5 - player.y) <= PLAYER_SPEED) deploySoundMaker();
+      }
+
+      // A calm guard close by, with nobody watching: slip behind it, where the automatic stab lands
+      function apStalk() {
+        const live = guards.filter(g => !g.dead && (g.stunTimer || 0) <= 0);
+        if (strikeCooldown > 0 || live.some(g => g.sees || g.windingUp)) return null;
+        const watched = (x, y) => live.some(g => Math.hypot(g.x - x, g.y - y) < (g.sight || SIGHT_RANGE) + 0.5 && inVisionCone(g, x, y) && hasLineOfSight(g.x, g.y, x, y));
+        if (watched(player.x, player.y)) return null;
+        for (const g of live) {
+          if (Math.hypot(g.x - player.x, g.y - player.y) > 4.5 || (g.boss && g.shield > 0)) continue;
+          const r = strikeReach(g) * 0.7, x = g.x - Math.cos(g.facing) * r, y = g.y - Math.sin(g.facing) * r;
+          const d = Math.hypot(x - player.x, y - player.y);
+          if (d < 0.05 || watched(x, y) || !hasClearCorridor(player.x, player.y, x, y, 0.26)) continue;
+          ap.action = 'stunning guard';
+          return { dx: (x - player.x) / d, dy: (y - player.y) / d };
+        }
+        return null;
+      }
+
+      // Risking it: a guard standing in the way gets circled and stabbed instead of walked into
+      function apCharge() {
+        if (strikeCooldown > 0.5) return null;
+        const route = ap.path.slice(0, 6);
+        const g = guards.filter(o => !o.dead && (o.stunTimer || 0) <= 0 && !isCharging(o) && !(o.boss && o.shield > 0) &&
+            Math.hypot(o.x - player.x, o.y - player.y) < 3 && hasLineOfSight(player.x, player.y, o.x, o.y) &&
+            route.some(([x, y]) => Math.hypot(o.x - x - 0.5, o.y - y - 0.5) < 2))
+          .sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y))[0];
+        if (!g) return null;
+        const risky = ap.riskUntil > simTime && ap.riskUntil < simTime + 3;
+        // not risking it: only go in if no more than one other guard could join in
+        if (!risky && guards.filter(o => o !== g && !o.dead && (o.stunTimer || 0) <= 0 && Math.hypot(o.x - g.x, o.y - g.y) < 4).length > 1) return null;
+        const fx = Math.cos(g.facing), fy = Math.sin(g.facing), px = player.x - g.x, py = player.y - g.y;
+        const reach = strikeReach(g) * 0.7;
+        // facing us: use the decoy to turn its head, and swing round its side first
+        const inFront = px * fx + py * fy > 0;
+        if (inFront && decoyCooldown <= 0) deployDecoy();
+        const side = px * -fy + py * fx >= 0 ? 1 : -1;
+        const spots = inFront ? [side, -side].map(k => [g.x - fy * k * 1.4, g.y + fx * k * 1.4]) : [[g.x - fx * reach, g.y - fy * reach]];
+        for (const [x, y] of spots) {
+          const d = Math.hypot(x - player.x, y - player.y);
+          if (d < 0.05 || !hasClearCorridor(player.x, player.y, x, y, 0.26)) continue;
+          ap.action = 'risking a stun';
+          return { dx: (x - player.x) / d, dy: (y - player.y) / d };
+        }
+        return null; // no room to get round it: keep running the route
+      }
+
+      function apController(dt) {
+        if (gameState !== 'playing') return { dx: 0, dy: 0 };
+        apGadgets();
+        // going nowhere (pacing in the same area, or no diamond for a while): stop evading and push through
+        if (!ap.mark || ap.mark.t > simTime || Math.hypot(player.x - ap.mark.x, player.y - ap.mark.y) > 2.5) ap.mark = { x: player.x, y: player.y, t: simTime };
+        if (!ap.gain || ap.gain.t > simTime || ap.gain.n !== collectedDiamonds) ap.gain = { n: collectedDiamonds, t: simTime };
+        // flanking starts: two guards on opposite sides, one of them onto us. Act before the gap closes
+        const near = guards.filter(g => !g.dead && (g.stunTimer || 0) <= 0 && Math.hypot(g.x - player.x, g.y - player.y) < 9);
+        const onto = g => g.sees || g.state === 'chase' || (g.alertT || 0) > 0;
+        const flanking = !ap.lay && !(ap.riskUntil > simTime && ap.riskUntil < simTime + 3) && near.some((a, i) => near.slice(i + 1).some(b =>
+          (a.x - player.x) * (b.x - player.x) + (a.y - player.y) * (b.y - player.y) < 0 && (onto(a) || onto(b))));
+        if (flanking || simTime - ap.mark.t > 4 || simTime - ap.gain.t > 20) { // patient: some guards camp the diamonds
+          ap.riskUntil = simTime + 2.9; ap.mark.t = ap.gain.t = simTime; ap.next = 0; ap.hideUntil = 0;
+        }
+        return apDodge(apMove(dt));
+      }
+
+      // Dodging: whatever auto play wants to do, step aside from shots and attacks about to land
+      function apDanger(dx, dy) {
+        const at = t => ({ x: player.x + dx * PLAYER_SPEED * t, y: player.y + dy * PLAYER_SPEED * t });
+        let total = bullets.reduce((d, b) => {
+          for (let t = 0; t <= 0.9; t += 0.03) {
+            const p = at(t);
+            if (Math.hypot(b.x + b.vx * t - p.x, b.y + b.vy * t - p.y) < 0.9) return d + 1 / (0.1 + t);
+          }
+          return d;
+        }, 0);
+        const p = at(0.5);
+        const circle = (x, y, r) => { const d = Math.hypot(p.x - x, p.y - y); if (d < r) total += 6 + (r - d) * 4; };
+        const lane = (x, y, ang, len, half) => {
+          const c = Math.cos(ang), n = Math.sin(ang), px = p.x - x, py = p.y - y;
+          const k = Math.max(0, Math.min(len, px * c + py * n)), d = Math.hypot(px - c * k, py - n * k);
+          if (d < half) total += 6 + (half - d) * 4;
+        };
+        for (const gr of grenades) circle(gr.x1, gr.y1, GRENADE_RADIUS + 0.3);
+        for (const f of fx) if (f.kind === 'tracer' && f.color === '#ffb3b3') lane(f.x0, f.y0, Math.atan2(f.y1 - f.y0, f.x1 - f.x0), Math.hypot(f.x1 - f.x0, f.y1 - f.y0), SNIPER_HIT_R + 0.35);
         for (const g of guards) {
-          if (g.dead) continue;
-          const gSight = g.sight || SIGHT_RANGE;
-          const gFov = g.fov || FOV;
-          const R = Math.ceil(gSight + 1);
-          const cx = Math.floor(g.x), cy = Math.floor(g.y);
-          for (let y = cy - R; y <= cy + R; y++) {
-            for (let x = cx - R; x <= cx + R; x++) {
-              if (!isBotWalkable(x, y)) continue;
-              const mx = x + 0.5, my = y + 0.5;
-              const dist = Math.hypot(mx - g.x, my - g.y);
-              const i = idx(x, y);
-              if (dist < 3) d[i] += (3 - dist) * 9;
-              if (g.melee && dist < 5) d[i] += (5 - dist) * 14;
-              if (dist > gSight + 0.8) continue;
-              if (!hasLineOfSight(g.x, g.y, mx, my)) continue;
-              const ang = Math.atan2(my - g.y, mx - g.x);
-              let diff = Math.abs(ang - g.facing) % (Math.PI * 2);
-              if (diff > Math.PI) diff = Math.PI * 2 - diff;
-              if (g.melee && (g.state === 'chase' || dist < 11)) d[i] += 48;
-              if (diff <= gFov + 0.28) d[i] += 60;
-              else if (dist < 4.5) d[i] += 14;
-              else d[i] += 2;
-              if (g.state === 'chase') d[i] += 14;
-              d[i] += Math.max(0, (gSight - dist) * 0.65);
-            }
+          if (g.dead || (g.stunTimer || 0) > 0) continue;
+          if (g.snipeLocked && g.snipeAngle != null) lane(g.x, g.y, g.snipeAngle, SNIPER_MAX_RANGE, SNIPER_HIT_R + 0.35);
+          if (g.slashT > 0) circle(g.x, g.y, MELEE_SLASH_REACH + 0.4);
+          if (g.chargeT > 0 || g.dashT > 0) lane(g.x, g.y, g.dashT > 0 ? g.dashAng : g.facing, 6, g.r + 0.6);
+          // keep room to dodge: stay back from guards that can see us (not while going in for a stun)
+          if (!ap.charging && !(ap.lay && isPlayerInBush()) && !(ap.riskUntil > simTime && ap.riskUntil < simTime + 3)) {
+            const gap = Math.hypot(p.x - g.x, p.y - g.y);
+            if (g.sees && gap < 3.5) total += (3.5 - gap) * 0.6;
           }
-          if (g.windingUp) {
-            const fan = (g.kind === 'shotgun' || g.kind === 'boss3')
-              ? (g.boss ? [-0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6] : [-0.22, 0, 0.22])
-              : (g.kind === 'boss2' ? [-0.3, -0.15, 0, 0.15, 0.3] : [0]);
-            for (const off of fan) {
-              for (let step = 0.5; step <= ((g.kind === 'shotgun' || g.kind === 'boss1') ? SHOTGUN_RANGE : gSight); step += 0.45) {
-                const rx = g.x + Math.cos(g.facing + off) * step;
-                const ry = g.y + Math.sin(g.facing + off) * step;
-                const gx = Math.floor(rx), gy = Math.floor(ry);
-                if (blocksBullet(gx, gy)) break;
-                for (let oy = -1; oy <= 1; oy++) {
-                  for (let ox = -1; ox <= 1; ox++) {
-                    if (!isBotWalkable(gx + ox, gy + oy)) continue;
-                    d[idx(gx + ox, gy + oy)] += (ox === 0 && oy === 0) ? 120 : 36;
-                  }
-                }
-              }
-            }
-          }
-          // Extended guard trajectory & search-target prediction
-          const horizons = [0.35, 0.75, 1.25, 1.85, 2.6, 3.5, 4.6];
-          const predPoints = [];
-          if (g.path && g.path.length) {
-            const n = Math.min(12, g.path.length);
-            for (let k = 0; k < n; k++) {
-              const [px, py] = g.path[k];
-              const weight = Math.max(6, 32 - k * 2.2);
-              for (let oy = -1; oy <= 1; oy++) {
-                for (let ox = -1; ox <= 1; ox++) {
-                  if (!isBotWalkable(px + ox, py + oy)) continue;
-                  d[idx(px + ox, py + oy)] += (ox === 0 && oy === 0) ? weight : weight * 0.25;
-                }
-              }
-            }
-            const estSpeed = (g.state === 'chase' ? CHASE_SPEED : (g.alertT > 0 ? ALERT_SPEED : SEARCH_SPEED)) * (g.speedMul || 1);
-            for (const tPred of horizons.slice(0, 4)) {
-              const stepIdx = Math.min(g.path.length - 1, Math.max(0, Math.floor(tPred * estSpeed * 0.75)));
-              predPoints.push({ x: g.path[stepIdx][0] + 0.5, y: g.path[stepIdx][1] + 0.5, t: tPred });
-            }
-          } else {
-            const speedMag = Math.hypot(g.vx || 0, g.vy || 0);
-            const dirX = speedMag > 0.12 ? (g.vx / speedMag) : Math.cos(g.facing);
-            const dirY = speedMag > 0.12 ? (g.vy / speedMag) : Math.sin(g.facing);
-            const estSpeed = speedMag > 0.12 ? speedMag : (g.state === 'chase' ? CHASE_SPEED : SEARCH_SPEED * 0.5) * (g.speedMul || 1);
-            for (const tPred of horizons.slice(0, 3)) {
-              const px = g.x + dirX * estSpeed * tPred;
-              const py = g.y + dirY * estSpeed * tPred;
-              if (hasClearCorridor(g.x, g.y, px, py, GUARD_RADIUS * 0.8)) predPoints.push({ x: px, y: py, t: tPred });
-            }
-          }
-
-          // Lightly bias around a guard's active search target (avoiding over-penalizing bushes)
-          if (g.target && g.state === 'search') {
-            const [ttx, tty] = g.target;
-            const radius = 2;
-            for (let oy = -radius; oy <= radius; oy++) {
-              for (let ox = -radius; ox <= radius; ox++) {
-                const nx = ttx + ox, ny = tty + oy;
-                if (!isBotWalkable(nx, ny)) continue;
-                const distT = Math.hypot(ox, oy);
-                if (distT > radius) continue;
-                const w = (g.alertT > 0 ? 14 : 8) * (1 - distT / (radius + 1));
-                d[idx(nx, ny)] += grid[idx(nx, ny)] === BUSH ? w * 0.85 : w;
-              }
-            }
-          }
-
-          for (const pt of predPoints) {
-            const pgx = Math.floor(pt.x), pgy = Math.floor(pt.y);
-            if (isBotWalkable(pgx, pgy)) {
-              const baseAdd = (g.state === 'chase' ? 26 : 12) / (1 + pt.t * 0.55);
-              d[idx(pgx, pgy)] += baseAdd;
-            }
-            const predFacing = Math.atan2(pt.y - g.y, pt.x - g.x);
-            const pFov = (g.fov || FOV) * 0.85;
-            for (let a = -pFov; a <= pFov + 1e-6; a += 0.24) {
-              const ang = predFacing + a;
-              for (let r = 1.5; r <= Math.min(6.5, (g.sight || SIGHT_RANGE) * 0.65); r += 1.25) {
-                const vx = pt.x + Math.cos(ang) * r;
-                const vy = pt.y + Math.sin(ang) * r;
-                const vgx = Math.floor(vx), vgy = Math.floor(vy);
-                if (!isBotWalkable(vgx, vgy) || !hasLineOfSight(pt.x, pt.y, vx, vy)) break;
-                const sweepAdd = (g.state === 'chase' ? 10 : 5) / (1 + pt.t * 0.7);
-                d[idx(vgx, vgy)] += sweepAdd;
-              }
-            }
-          }
-
-          for (const pt of predPoints) {
-            const pgx = Math.floor(pt.x), pgy = Math.floor(pt.y);
-            if (isBotWalkable(pgx, pgy)) {
-              const baseAdd = (g.state === 'chase' ? 54 : 32) / (1 + pt.t * 0.36);
-              d[idx(pgx, pgy)] += grid[idx(pgx, pgy)] === BUSH ? baseAdd * 1.35 : baseAdd;
-            }
-            const predFacing = Math.atan2(pt.y - g.y, pt.x - g.x);
-            const pFov = (g.fov || FOV) * 1.05;
-            for (let a = -pFov; a <= pFov + 1e-6; a += 0.18) {
-              const ang = predFacing + a;
-              for (let r = 1.5; r <= Math.min(9.0, (g.sight || SIGHT_RANGE) + 0.5); r += 1.05) {
-                const vx = pt.x + Math.cos(ang) * r;
-                const vy = pt.y + Math.sin(ang) * r;
-                const vgx = Math.floor(vx), vgy = Math.floor(vy);
-                if (!isBotWalkable(vgx, vgy) || !hasLineOfSight(pt.x, pt.y, vx, vy)) break;
-                const sweepAdd = (g.state === 'chase' ? 24 : 15) / (1 + pt.t * 0.45);
-                d[idx(vgx, vgy)] += grid[idx(vgx, vgy)] === BUSH ? sweepAdd * 1.4 : sweepAdd;
-              }
-            }
-          }
+          const atk = g.dAtk;
+          if (!atk) continue;
+          if (atk.name === 'slam') circle(g.x, g.y, DIRECTOR_SLAM_R + 0.4);
+          if (atk.name === 'snipe' && atk.phase === 'tele') lane(g.x, g.y, g.facing, SNIPER_MAX_RANGE, SNIPER_HIT_R + 0.35);
+          if (atk.name === 'dash') lane(g.x, g.y, atk.phase === 'dash' ? atk.ang : g.facing, 6, g.r + 0.6);
         }
-        for (const b of bullets) {
-          const sp = Math.hypot(b.vx, b.vy);
-          if (sp < 0.01) continue;
-          const ux = b.vx / sp, uy = b.vy / sp;
-          for (let step = 0.5; step <= 9.0; step += 0.45) {
-            const rx = b.x + ux * step;
-            const ry = b.y + uy * step;
-            const gx = Math.floor(rx), gy = Math.floor(ry);
-            if (blocksSight(gx, gy)) break;
-            for (let oy = -1; oy <= 1; oy++) {
-              for (let ox = -1; ox <= 1; ox++) {
-                if (!isBotWalkable(gx + ox, gy + oy)) continue;
-                d[idx(gx + ox, gy + oy)] += (ox === 0 && oy === 0) ? 140 : 42;
-              }
-            }
-          }
-        }
-        for (const sm of soundMakers) { // guards come to investigate the noise, so keep away from it
-          const R = 5.5, cx = Math.floor(sm.x), cy = Math.floor(sm.y);
-          for (let y = cy - 6; y <= cy + 6; y++) for (let x = cx - 6; x <= cx + 6; x++) {
-            if (!isBotWalkable(x, y)) continue;
-            const dist = Math.hypot(x + 0.5 - sm.x, y + 0.5 - sm.y);
-            if (dist < R) d[idx(x, y)] += (R - dist) * 7;
-          }
-        }
-        return d;
+        return total;
       }
-
-      function apBfsSteps(sources) {
-        const N = COLS * ROWS;
-        const dist = new Int16Array(N).fill(-1);
-        const q = [];
-        for (const [x, y] of sources) {
-          if (!isBotWalkable(x, y)) continue;
-          dist[idx(x, y)] = 0;
-          q.push(idx(x, y));
+      function apDodge(dir) {
+        let best = apDanger(dir.dx, dir.dy), score = dir.dx * dir.dx + dir.dy * dir.dy, out = dir;
+        if (best <= 0) return dir;
+        for (let i = 0; i <= 16; i++) { // 16 = stand still
+          const still = i === 16;
+          const dx = still ? 0 : Math.cos(i * Math.PI / 8), dy = still ? 0 : Math.sin(i * Math.PI / 8);
+          if (!still && !canPlayerOccupy(player.x + dx * 0.4, player.y + dy * 0.4, 0.26)) continue;
+          const r = apDanger(dx, dy), s = dx * dir.dx + dy * dir.dy;
+          if (r - s * 0.05 < best - score * 0.05) { best = r; score = s; out = { dx, dy }; }
         }
-        for (let h = 0; h < q.length; h++) {
-          const u = q[h];
-          const ux = u % COLS, uy = (u - ux) / COLS;
-          for (const [dx, dy] of DIRS4) {
-            const nx = ux + dx, ny = uy + dy;
-            if (!isBotWalkable(nx, ny)) continue;
-            const ni = idx(nx, ny);
-            if (dist[ni] >= 0) continue;
-            dist[ni] = dist[u] + 1;
-            q.push(ni);
-          }
-        }
-        return dist;
-      }
-
-      // Heap-based Dijkstra: same danger-weighted routes, without scanning the whole map
-      // to find the next cell on every iteration (which was O(N^2)).
-      function apDijkstra(sx, sy, danger) {
-        const N = COLS * ROWS;
-        const cost = new Float32Array(N).fill(Infinity);
-        const prev = new Int32Array(N).fill(-1);
-        const heapNode = [];
-        const heapCost = [];
-        const push = (node, value) => {
-          let i = heapNode.length;
-          heapNode.push(node);
-          heapCost.push(value);
-          while (i > 0) {
-            const parent = (i - 1) >> 1;
-            if (heapCost[parent] <= value) break;
-            heapNode[i] = heapNode[parent];
-            heapCost[i] = heapCost[parent];
-            i = parent;
-          }
-          heapNode[i] = node;
-          heapCost[i] = value;
-        };
-        const pop = () => {
-          const node = heapNode[0], value = heapCost[0];
-          const lastNode = heapNode.pop(), lastCost = heapCost.pop();
-          if (heapNode.length) {
-            let i = 0;
-            while (true) {
-              let child = i * 2 + 1;
-              if (child >= heapNode.length) break;
-              if (child + 1 < heapNode.length && heapCost[child + 1] < heapCost[child]) child++;
-              if (heapCost[child] >= lastCost) break;
-              heapNode[i] = heapNode[child];
-              heapCost[i] = heapCost[child];
-              i = child;
-            }
-            heapNode[i] = lastNode;
-            heapCost[i] = lastCost;
-          }
-          return [node, value];
-        };
-        cost[idx(sx, sy)] = 0;
-        push(idx(sx, sy), 0);
-        while (heapNode.length) {
-          const [u, currentCost] = pop();
-          if (currentCost !== cost[u]) continue; // discard an outdated heap entry
-          if (currentCost > 4000) break;
-          const ux = u % COLS, uy = (u - ux) / COLS;
-          for (const [dx, dy] of DIRS8) {
-            const nx = ux + dx, ny = uy + dy;
-            if (!isBotWalkable(nx, ny)) continue;
-            if (dx && dy && (!isBotWalkable(ux + dx, uy) || !isBotWalkable(ux, uy + dy))) continue;
-            const ni = idx(nx, ny);
-            const nextCost = currentCost + (dx && dy ? 1.414 : 1) + danger[ni];
-            if (nextCost < cost[ni]) {
-              cost[ni] = nextCost;
-              prev[ni] = u;
-              push(ni, nextCost);
-            }
-          }
-        }
-        return { cost, prev };
-      }
-
-      function apPathTo(res, sx, sy, ti) {
-        const start = idx(sx, sy);
-        const out = [];
-        let cur = ti;
-        let guardLoop = 0;
-        while (cur !== start && cur >= 0 && guardLoop++ < 2000) {
-          const x = cur % COLS;
-          out.push([x, (cur - x) / COLS]);
-          cur = res.prev[cur];
-        }
-        out.reverse();
         return out;
       }
 
-      // Forecast the lanes guards are likely to occupy soon. This is deliberately a soft
-      // penalty: the planner can still cross a forecast lane when every alternative is worse.
-      function buildGuardForecastMap() {
-        const forecast = new Float32Array(COLS * ROWS);
-        const mark = (wx, wy, strength) => {
-          const cx = Math.floor(wx), cy = Math.floor(wy);
-          for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
-            const x = cx + dx, y = cy + dy;
-            if (!inBounds(x, y)) continue;
-            const d = Math.hypot(x + 0.5 - wx, y + 0.5 - wy);
-            if (d > 3.8) continue;
-            const v = strength * Math.max(0, 1 - d / 4.1);
-            const i = idx(x, y);
-            if (v > forecast[i]) forecast[i] = v;
+      // After the big alarm: get into a bush and wait until the search dies down and guards spread out
+      function apFindBush() {
+        const live = guards.filter(g => !g.dead && (g.stunTimer || 0) <= 0);
+        const start = Math.floor(player.y) * COLS + Math.floor(player.x);
+        const from = new Map([[start, -1]]), queue = [start];
+        for (let q = 0; q < queue.length; q++) {
+          const i = queue[q], x = i % COLS, y = (i - x) / COLS;
+          if (grid[i] === BUSH) {
+            const path = [];
+            for (let k = i; k >= 0; k = from.get(k)) path.unshift([k % COLS, Math.floor(k / COLS)]);
+            return path;
           }
-        };
-        for (const g of guards) {
-          if (g.dead || (g.stunTimer || 0) > 0) continue;
-          const urgency = g.state === 'chase' || g.alertT > 0 || g.sees ? 1.0 : 0.48;
-          if (g.path && g.path.length) {
-            const count = Math.min(7, g.path.length);
-            for (let k = 0; k < count; k++) {
-              const c = g.path[k];
-              mark(c[0] + 0.5, c[1] + 0.5, urgency * (1.0 - k * 0.095));
-            }
-          } else {
-            const speed = Math.hypot(g.vx || 0, g.vy || 0);
-            if (speed > 0.08) {
-              const scale = Math.min(2.8, speed * 1.8);
-              mark(g.x + (g.vx || 0) * scale, g.y + (g.vy || 0) * scale, urgency * 0.8);
-            }
-          }
-          if (g.target && (g.alertT > 0 || g.state === 'search')) {
-            mark(g.target[0] + 0.5, g.target[1] + 0.5, urgency * 0.72);
-          }
-        }
-        return forecast;
-      }
-
-      // Combine the guards' predicted routes into a team-level interception map.
-      // A tile becomes especially risky when multiple guards can converge on it,
-      // even if no single guard currently has that tile as its immediate target.
-      function buildTeamPressureMap() {
-        const pressure = new Float32Array(COLS * ROWS);
-        const projected = [];
-        for (const g of guards) {
-          if (g.dead || (g.stunTimer || 0) > 0) continue;
-          const points = [];
-          if (g.path && g.path.length) {
-            const stride = Math.max(1, Math.floor(g.path.length / 8));
-            for (let k = 0; k < g.path.length && points.length < 8; k += stride) {
-              const c = g.path[k]; points.push([c[0] + 0.5, c[1] + 0.5]);
-            }
-          } else {
-            const sp = Math.hypot(g.vx || 0, g.vy || 0);
-            const a = sp > 0.08 ? Math.atan2(g.vy, g.vx) : g.facing;
-            const v = sp > 0.08 ? Math.min(1.8, sp) : (g.state === 'chase' ? CHASE_SPEED : SEARCH_SPEED * 0.55);
-            for (const t of [0.45, 1.0, 1.7, 2.5]) {
-              const x = g.x + Math.cos(a) * v * t, y = g.y + Math.sin(a) * v * t;
-              if (isBotWalkable(Math.floor(x), Math.floor(y))) points.push([x, y]);
-            }
-          }
-          if (g.target && (g.state === 'search' || g.alertT > 0)) points.push([g.target[0] + 0.5, g.target[1] + 0.5]);
-          if (points.length) projected.push(points);
-        }
-        if (projected.length < 2) return pressure;
-        const counts = new Uint8Array(COLS * ROWS);
-        for (const points of projected) {
-          const touched = new Set();
-          for (const [x, y] of points) {
-            const cx = Math.floor(x), cy = Math.floor(y);
-            for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
-              const nx = cx + ox, ny = cy + oy;
-              if (!isBotWalkable(nx, ny)) continue;
-              const i = idx(nx, ny);
-              if (!touched.has(i)) { counts[i] = Math.min(8, counts[i] + 1); touched.add(i); }
-            }
-          }
-        }
-        for (let i = 0; i < counts.length; i++) {
-          if (counts[i] < 2) continue;
-          const x = i % COLS, y = Math.floor(i / COLS);
-          let exits = 0;
-          for (const [dx, dy] of DIRS4) if (isBotWalkable(x + dx, y + dy)) exits++;
-          // Convergence is most dangerous at narrow corridors and junctions.
-          pressure[i] = (counts[i] - 1) * (exits <= 2 ? 5.5 : 3.2);
-        }
-        return pressure;
-      }
-
-      // Rate a hiding/pickup tile by how many safe next steps it preserves.
-      // This rewards places with more than one usable escape direction.
-      function apEscapeRouteScore(i, danger, forecast, teamPressure) {
-        const x = i % COLS, y = Math.floor(i / COLS);
-        const options = [];
-        for (const [dx, dy] of DIRS8) {
-          const nx = x + dx, ny = y + dy;
-          if (!isBotWalkable(nx, ny)) continue;
-          if (dx && dy && (!isBotWalkable(x + dx, y) || !isBotWalkable(x, y + dy))) continue;
-          const ni = idx(nx, ny);
-          const risk = danger[ni] + (forecast ? forecast[ni] * 0.8 : 0) + (teamPressure ? teamPressure[ni] * 1.15 : 0);
-          options.push(risk);
-        }
-        if (!options.length) return -18;
-        options.sort((a, b) => a - b);
-        const safeCount = options.filter(v => v < 18).length;
-        const best = options[0];
-        const second = options.length > 1 ? options[1] : best + 12;
-        return Math.min(5, safeCount) * 2.4 - best * 0.12 - second * 0.055;
-      }
-
-      // How strongly a guard camping a pickup should put the bot off it. Never rules the pickup out.
-      function apPickupGuardRisk(p) {
-        const px = p.x + 0.5, py = p.y + 0.5;
-        let risk = 0;
-        for (const g of guards) {
-          if (g.dead || (g.stunTimer || 0) > 0) continue;
-          const d = Math.hypot(g.x - px, g.y - py);
-          if (d >= 5.5) continue;
-          ap.checks.detect = true;
-          const calm = !g.sees && g.state !== 'chase' && !(g.alertT > 0) && !(g.lureT > 0) && !g.windingUp;
-          const patrolNear = Array.isArray(g.path) && g.path.some(([x, y]) => Math.hypot(x + 0.5 - px, y + 0.5 - py) < 2.5);
-          let penalty = d < 2.5 ? 25 : d < 4 ? 15 : 7;
-          if (g.boss) penalty *= 1.6;
-          else if (!calm) penalty *= 1.5;
-          if (calm && patrolNear) penalty += 5;
-          risk += penalty;
-        }
-        return Math.min(70, risk);
-      }
-
-      // On-screen feature status: each line ticks itself the first time it happens in this level.
-      function apDrawChecklist() {
-        const items = [
-          ['detect', 'Guard detected near pickup'],
-          ['penalize', 'Guarded route penalized'],
-          ['penalize', 'Counted once (no "contested")'],
-          ['spot', 'Lure spot found'],
-          ['deploy', 'Sound maker deployed'],
-          ['resume', 'Moving again after lure'],
-          ['failed', 'Failed lure remembered']
-        ];
-        ctx.save();
-        ctx.font = '12px monospace';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'alphabetic';
-        const top = HEIGHT - 40 - items.length * 15;
-        ctx.fillStyle = 'rgba(0,0,0,0.6)';
-        ctx.fillRect(8, top - 14, 250, items.length * 15 + 8);
-        items.forEach(([key, label], i) => {
-          const done = !!ap.checks[key];
-          ctx.fillStyle = done ? '#42f5a1' : '#9aa0a6';
-          ctx.fillText(`${done ? '[x]' : '[ ]'} ${label}`, 14, top + i * 15);
-        });
-        ctx.restore();
-      }
-
-      function computePickupRouteOrder(sx, sy, danger, baseRes, forecast, teamPressure) {
-        const remaining = pickups.filter(p => !p.collected);
-        if (remaining.length <= 1) return remaining;
-        const normalLeft = remaining.some(q => !q.big);
-        const score = p => {
-          const i = idx(p.x, p.y);
-          if (!isFinite(baseRes.cost[i])) return Infinity;
-          const f = forecast ? forecast[i] : 0;
-          const team = teamPressure ? teamPressure[i] : 0;
-          const escapeBonus = apEscapeRouteScore(i, danger, forecast, teamPressure);
-          // campRisk replaces the old "contested" term so nearby guards are not counted twice
-          const campRisk = apPickupGuardRisk(p);
-          if (campRisk > 0) ap.checks.penalize = true;
-          return baseRes.cost[i] + danger[i] * 1.9 + f * 8 + team * 5.5 - escapeBonus * 1.8 + campRisk + (p.big && normalLeft ? 400 : 0);
-        };
-        return remaining.slice().sort((a, b) => score(a) - score(b));
-      }
-
-      // Dead-end test for a hiding spot: how many reachable cells nearby lie at least as far from the guards as the spot
-      // itself and are still on the bot's side of them. Few of those = a pocket that gets cornered.
-      function apCornerPenalty(x, y, i, res, pdist, gdist) {
-        const gi = gdist[i] < 0 ? 99 : gdist[i];
-        let cont = 0;
-        for (let dy = -4; dy <= 4; dy++) {
-          for (let dx = -4; dx <= 4; dx++) {
-            const nx = x + dx, ny = y + dy;
-            if (!inBounds(nx, ny)) continue;
-            const c = idx(nx, ny);
-            if (pdist[c] < 0 || !isFinite(res.cost[c])) continue;
-            const gc = gdist[c] < 0 ? 99 : gdist[c];
-            if (gc >= gi && gc > pdist[c]) cont++;
-          }
-        }
-        return Math.max(0, 14 - cont) * 0.9;
-      }
-      // Cells near guards that are still calm: fleeing there drags them into the chase.
-      function apCalmGuardPenalty(x, y, calmGuards) {
-        let pen = 0;
-        for (const g of calmGuards) {
-          const d = Math.hypot(x + 0.5 - g.x, y + 0.5 - g.y);
-          if (d < 8) pen += (8 - d) * 1.0;
-        }
-        return pen;
-      }
-
-      function planAuto() {
-        const sx = Math.floor(player.x), sy = Math.floor(player.y);
-        if (!isBotWalkable(sx, sy)) return;
-        const danger = buildDangerMap();
-        const risk = ap.risk || 0;
-        const res = apDijkstra(sx, sy, danger);
-        const guardForecast = buildGuardForecastMap();
-        const teamPressure = buildTeamPressureMap();
-        const hereD = danger[idx(sx, sy)];
-        const inBush = isPlayerInBush();
-        const seen = guards.some(g => !g.dead && g.sees);
-        const hunted = (alertTimer > 0 || guards.some(g => !g.dead && g.state === 'chase'));
-        let target = -1;
-        ap.goal = null;
-
-        for (const [k, exp] of ap.blacklist.entries()) {
-          if (exp <= simTime) ap.blacklist.delete(k);
-        }
-
-        let nearestGuard = 99;
-        let nearestGuardObj = null;
-        for (const g of guards) {
-          if (g.dead) continue;
-          const d = Math.hypot(g.x - player.x, g.y - player.y);
-          if (d < nearestGuard) { nearestGuard = d; nearestGuardObj = g; }
-        }
-        ap.bossHunt = false;
-        if (collectedDiamonds >= totalDiamonds) {
-          let bestBoss = null, bestD = Infinity;
-          for (const b of guards) {
-            if (!b.boss || b.dead) continue;
-            const d = Math.hypot(b.x - player.x, b.y - player.y);
-            if (d < bestD) { bestD = d; bestBoss = b; }
-          }
-          if (bestBoss) { nearestGuardObj = bestBoss; nearestGuard = bestD; ap.bossHunt = true; }
-        }
-
-        // Boss fight logic: bait/kite while shielded or winding up; flank & backstab when rooted/recovering
-        if (ap.bossHunt && nearestGuardObj && !nearestGuardObj.dead) {
-          const boss = nearestGuardObj;
-          const bossRooted = (boss.recover > 0) || ((boss.stunTimer || 0) > 0 && boss.shield <= 0);
-          const bossArmored = (boss.shield || 0) > 0;
-
-          if (bossRooted && !bossArmored) {
-            const backOff = 0.7 + (boss.r || GUARD_RADIUS);
-            const backX = boss.x - Math.cos(boss.facing) * backOff;
-            const backY = boss.y - Math.sin(boss.facing) * backOff;
-            const bGx = Math.floor(backX), bGy = Math.floor(backY);
-            const bIdx = idx(bGx, bGy);
-            if (isBotWalkable(bGx, bGy) && isFinite(res.cost[bIdx])) {
-              target = bIdx;
-              ap.action = 'backstabbing boss';
-            } else {
-              target = idx(Math.floor(boss.x), Math.floor(boss.y));
-              ap.action = 'flanking boss';
-            }
-          } else {
-            // Kite around the boss outside its immediate front cone until armor drops or it roots
-            const perpAng = boss.facing + Math.PI * 0.72;
-            const kiteR = (bossArmored ? 5.2 : 3.4) + (isBig(boss) ? 2.4 : 0);
-            let bestKite = -1, bestKiteScore = -Infinity;
-            for (let k = 0; k < 12; k++) {
-              const a = perpAng + (k / 12) * Math.PI * 2;
-              const kx = Math.floor(boss.x + Math.cos(a) * kiteR);
-              const ky = Math.floor(boss.y + Math.sin(a) * kiteR);
-              if (!isBotWalkable(kx, ky)) continue;
-              const ki = idx(kx, ky);
-              if (!isFinite(res.cost[ki])) continue;
-              const dToBoss = Math.hypot(kx + 0.5 - boss.x, ky + 0.5 - boss.y);
-              const score = -danger[ki] * 2.5 - res.cost[ki] * 1.4 - Math.abs(dToBoss - kiteR) * 4;
-              if (score > bestKiteScore) { bestKiteScore = score; bestKite = ki; }
-            }
-            if (bestKite >= 0) {
-              target = bestKite;
-              ap.action = bossArmored ? 'kiting boss armor' : 'baiting boss';
-            }
-          }
-        }
-
-        const running = (ap.runUntil || 0) > simTime;
-        if (!running && risk < 0.5 && inBush && !seen && hereD < 24 && (hunted || nearestGuard < 9.5) && !apCellWatched(player.x, player.y)) {
-          ap.hide = idx(sx, sy);
-          ap.path = [];
-          ap.action = 'hiding in bush';
-          ap.wait = Math.min(2.6, ap.wait + 0.25);
-          return;
-        }
-
-        const beingAimedAt = guards.some(g => !g.dead && (g.stunTimer || 0) <= 0 && (g.windingUp || g.bushTarget));
-        if (!running && risk < 0.5 && inBush && beingAimedAt && hereD < 45 && !apCellWatched(player.x, player.y)) {
-          ap.hide = idx(sx, sy);
-          ap.path = [];
-          ap.action = 'staying in bush (aimed)';
-          ap.wait = Math.min(2.6, ap.wait + 0.25);
-          return;
-        }
-
-        if (strikeCooldown <= 0) {
-          let ambush = false;
-          for (const g of guards) {
-            if (g.dead || (g.stunTimer || 0) > 0 || g.sees) continue;
-            const d = Math.hypot(g.x - player.x, g.y - player.y);
-            if (d > 4.8 || d < BACKSTAB_RANGE * 0.85) continue;
-            const exposed = hasLineOfSight(g.x, g.y, player.x, player.y) && inVisionCone(g, player.x, player.y);
-            if (exposed) continue;
-            const spd = Math.hypot(g.vx || 0, g.vy || 0);
-            const towardUs = spd > 0.25 ? ((player.x - g.x) * g.vx + (player.y - g.y) * g.vy) / (d * spd) > 0.08 : false;
-            const nextCellClose = g.path && g.path.length && Math.hypot(g.path[0][0] + 0.5 - player.x, g.path[0][1] + 0.5 - player.y) < d;
-            if (towardUs || nextCellClose) { ambush = true; break; }
-          }
-          ap.ambushWait = ambush ? (ap.ambushWait || 0) + 0.12 : 0;
-          if (!running && ambush && ap.ambushWait < 7.0 && risk < 0.3) { ap.action = 'ambushing at corner'; ap.path = []; return; }
-        }
-
-        let worthIt = false;
-        if (nearestGuardObj && ((nearestGuardObj.stunTimer || 0) <= 0 || nearestGuardObj.boss) && !nearestGuardObj.dead) {
-          const ng = nearestGuardObj;
-          const wantsBoss = !!ng.boss;
-          const hunting = ng.state === 'chase' || ng.alertT > 0;
-          let goalNear = false;
-          const leftover = pickups.filter(q => !q.collected);
-          if (leftover.length) {
-            goalNear = leftover.some(q => Math.hypot(q.x + 0.5 - ng.x, q.y + 0.5 - ng.y) < 4.5);
-          } else if (exitOpen()) {
-            for (let i = 0; i < grid.length; i++) {
-              if (grid[i] === EXIT) {
-                goalNear = Math.hypot((i % COLS) + 0.5 - ng.x, Math.floor(i / COLS) + 0.5 - ng.y) < 4.5;
-                break;
-              }
-            }
-          }
-          worthIt = wantsBoss || hunting || goalNear;
-        }
-
-        const guardPredictingSearch = guards.some(g =>
-          !g.dead && g.state === 'search' && g.target &&
-          (Math.hypot(g.target[0] + 0.5 - player.x, g.target[1] + 0.5 - player.y) < 7.0 ||
-            (g.path && g.path.some(([px, py]) => Math.hypot(px + 0.5 - player.x, py + 0.5 - player.y) < 3.5)))
-        );
-        const searchThreatAt = (x, y) => {
-          let threat = 0;
-          for (const g of guards) {
-            if (g.dead || (g.stunTimer || 0) > 0) continue;
-            if (g.target) {
-              const td = Math.hypot(g.target[0] + 0.5 - x, g.target[1] + 0.5 - y);
-              if (td < 5.5) threat += (5.5 - td) * (g.alertT > 0 ? 1.2 : 0.7);
-            }
-            if (g.path && g.path.length) {
-              const sampleStep = Math.max(1, Math.floor(g.path.length / 5));
-              for (let k = 0; k < g.path.length; k += sampleStep) {
-                const [px, py] = g.path[k];
-                const pd = Math.hypot(px + 0.5 - x, py + 0.5 - y);
-                if (pd < 3.5) threat += (3.5 - pd) * (0.7 - k / (g.path.length * 1.6));
-              }
-            }
-            if (g.guess && g.alertT > 0) {
-              const gv = g.guess[idx(x, y)] || 0;
-              if (gv > 0.35) threat += Math.min(6, gv * 1.5);
-            }
-          }
-          return threat;
-        };
-
-        if (worthIt && nearestGuardObj && nearestGuard < 5.0 && strikeCooldown <= 0) {
-          const ng = nearestGuardObj;
-          const bx = Math.floor(ng.x - Math.cos(ng.facing) * 0.95);
-          const by = Math.floor(ng.y - Math.sin(ng.facing) * 0.95);
-          if (isBotWalkable(bx, by) && isFinite(res.cost[idx(bx, by)]) && danger[idx(bx, by)] < 45) {
-            target = idx(bx, by);
-            ap.action = 'stalking guard';
-          }
-        }
-
-        if (target < 0 && (risk < 0.6 || seen || hunted) && (seen || hereD >= 22 || (hunted && (hereD >= 1 || nearestGuard < 12.0)) || (guardPredictingSearch && (hereD >= 2 || inBush)))) {
-          const pdist = apBfsSteps([[sx, sy]]);
-          const gdist = apBfsSteps(guards.filter(g => !g.dead).map(g => [Math.floor(g.x), Math.floor(g.y)]));
-          const validHide = (i) => i >= 0 && i !== idx(sx, sy) && !ap.blacklist.has(i) && isFinite(res.cost[i]) && danger[i] < 6.5 &&
-            (gdist[i] < 0 || gdist[i] > pdist[i] * 1.05 + 0.8) &&
-            !(grid[i] === BUSH && apCellWatched((i % COLS) + 0.5, Math.floor(i / COLS) + 0.5));
-          if (validHide(ap.hide) && !(grid[ap.hide] === BUSH && searchThreatAt(ap.hide % COLS, Math.floor(ap.hide / COLS)) > 14)) {
-            target = ap.hide;
-          } else {
-            let bestScore = Infinity;
-            let fallback = -1, fbScore = Infinity;
-            const calmGuards = guards.filter(g => !g.dead && (g.stunTimer || 0) <= 0 && g.state !== 'chase' && !(g.alertT > 0));
-            for (let i = 0; i < COLS * ROWS; i++) {
-              if (!isFinite(res.cost[i]) || i === idx(sx, sy)) continue;
-              const x = i % COLS, y = (i - x) / COLS;
-              let md = 99;
-              for (const g of guards) if (!g.dead) md = Math.min(md, Math.hypot(x + 0.5 - g.x, y + 0.5 - g.y));
-              if (lastSeen && alertTimer > 0) md = Math.min(md, Math.hypot(x + 0.5 - lastSeen.x, y + 0.5 - lastSeen.y) + 2);
-              let open = 0;
-              for (const [dx, dy] of DIRS8) if (isBotWalkable(x + dx, y + dy)) open++;
-              const lead = gdist[i] < 0 ? 12 : Math.min(12, gdist[i] - pdist[i]);
-              const isBush = grid[i] === BUSH;
-              const sThreat = searchThreatAt(x, y);
-              // Keep bush cover attractive without over-reacting to distant search guesses
-              const searchHideBoost = isBush ? (guardPredictingSearch ? 10.0 : 6.0) + Math.min(6, sThreat * 0.4) : -sThreat * 0.45;
-              const coverBonus = (hideScore[i] - 1) * (isBush ? 14.0 : 2.6) + (isBush ? 26.0 : 0) + searchHideBoost;
-              const trapPenalty = (!isBush && open <= 2) ? 18 : 0;
-              const blPenalty = ap.blacklist.has(i) ? 80 : 0;
-              const watchedPenalty = (isBush && apCellWatched(x + 0.5, y + 0.5)) ? 60 : 0; // never pick a bush a guard is looking at
-              const forecastPenalty = guardForecast[i] * (isBush ? 11.0 : 15.0);
-              const teamPenalty = teamPressure[i] * (isBush ? 1.65 : 2.15);
-              const escapeBonus = apEscapeRouteScore(i, danger, guardForecast, teamPressure);
-              let score = res.cost[i] * 1.12 - 1.0 * Math.min(md, 13) - 0.65 * lead - 0.7 * open - coverBonus + trapPenalty + blPenalty + watchedPenalty + forecastPenalty + teamPenalty - escapeBonus * 1.7;
-              if (validHide(i)) {
-                if (!isBush) score += apCornerPenalty(x, y, i, res, pdist, gdist); // do not run into a dead end the guards can seal off
-                score += apCalmGuardPenalty(x, y, calmGuards); // do not lead the chase into guards that have not noticed anything yet
-                if (score < bestScore) { bestScore = score; target = i; }
-              }
-              const fb = res.cost[i] + danger[i] * 1.3 - Math.min(md, 13) + trapPenalty + blPenalty - (isBush ? 34 : 0) - searchHideBoost * 0.5 + guardForecast[i] * 10 + teamPressure[i] * 2.2 - apEscapeRouteScore(i, danger, guardForecast, teamPressure);
-              if (fb < fbScore) { fbScore = fb; fallback = i; }
-            }
-            if (target < 0) target = fallback;
-            ap.hide = target;
-          }
-          ap.action = grid[target] === BUSH ? 'hiding in bush' : 'hiding';
-          ap.wait = 0;
-          // A pickup right beside the escape route is worth a small detour, if the guards cannot get there first.
-          if (target >= 0 && isFinite(res.cost[target])) {
-            const route = apPathTo(res, sx, sy, target);
-            const tx = target % COLS, ty = Math.floor(target / COLS);
-            let bestQ = null, bestC = Infinity;
-            for (const q of pickups) {
-              if (q.collected) continue;
-              const qi = idx(q.x, q.y);
-              if (!isFinite(res.cost[qi]) || danger[qi] >= 6.5 || ap.blacklist.has(qi) || guardForecast[qi] > 0.8 || teamPressure[qi] > 2.5) continue;
-              if (!(gdist[qi] < 0 || gdist[qi] > pdist[qi] * 1.05 + 1.5)) continue;
-              let near = 99;
-              for (let k = 0; k < Math.min(14, route.length); k++) near = Math.min(near, Math.hypot(route[k][0] - q.x, route[k][1] - q.y));
-              if (near > 2.5 || res.cost[qi] + Math.hypot(q.x - tx, q.y - ty) > res.cost[target] + 5) continue;
-              if (res.cost[qi] < bestC) { bestC = res.cost[qi]; bestQ = q; }
-            }
-            if (bestQ) { target = idx(bestQ.x, bestQ.y); ap.goal = bestQ; }
-          }
-        } else if (target < 0 && hunted && !running) {
-          ap.hide = -1; ap.action = 'lying low'; ap.path = []; return;
-        } else if (target < 0) {
-          ap.hide = -1;
-          const allDone = collectedDiamonds >= totalDiamonds;
-          if (!allDone) {
-            const orderedPickups = computePickupRouteOrder(sx, sy, danger, res, guardForecast, teamPressure);
-            const p = orderedPickups.find(q => isFinite(res.cost[idx(q.x, q.y)]));
-            // with diamonds left, the exit is never the objective
-            if (!p) { ap.action = 'no reachable diamond'; ap.path = []; return; }
-            target = idx(p.x, p.y);
-            ap.goal = p;
-            ap.action = 'grabbing diamond';
-          }
-          if (target < 0) {
-            if (!exitOpen()) { ap.action = 'exit locked (boss alive)'; ap.path = []; return; }
-            for (let i = 0; i < grid.length; i++) if (grid[i] === EXIT && isFinite(res.cost[i])) { target = i; break; }
-            if (target < 0) { ap.action = 'exit unreachable'; ap.path = []; return; }
-            if (target >= 0) {
-              const ex = (target % COLS) + 0.5;
-              const ey = Math.floor(target / COLS) + 0.5;
-              const exitBlocked = guards.some(g =>
-                !g.dead && (g.stunTimer || 0) <= 0 &&
-                (Math.hypot(g.x - ex, g.y - ey) < 5.5 ||
-                  (g.path && g.path.some(([px, py]) => Math.hypot(px + 0.5 - ex, py + 0.5 - ey) < 4.5)))
-              );
-              if (exitBlocked) { ap.wantPath = apPathTo(res, sx, sy, target); ap.wantPathT = simTime; }
-              if (!running && exitBlocked && hereD < 22 && risk < 0.5) { ap.action = 'waiting for exit clear'; ap.path = []; return; }
-            }
-            ap.action = 'heading to exit';
-          }
-        }
-
-        if (target < 0 || !isFinite(res.cost[target])) { ap.path = []; return; }
-        let path = apPathTo(res, sx, sy, target);
-        ap.wantPath = path; ap.wantPathT = simTime;
-
-        if (ap.action !== 'hiding' && ap.action !== 'hiding in bush' && ap.action !== 'stalking guard' && hereD < 40) {
-          let blocked = false;
-          for (let k = 0; k < Math.min(4, path.length); k++) {
-            if (danger[idx(path[k][0], path[k][1])] >= 28) { blocked = true; break; }
-          }
-          if (!running && blocked && ap.wait < 2.6 && risk < 0.5) { ap.wait += 0.14; ap.action = 'waiting for gap'; ap.path = []; return; }
-          if (blocked && ap.wait >= 2.6) { ap.blacklist.set(idx(sx, sy), simTime + 3.0); ap.wait = 0; }
-        }
-        if (ap.action !== 'waiting for gap' && ap.action !== 'hiding' && ap.action !== 'hiding in bush') ap.wait = Math.max(0, ap.wait - 0.08);
-        ap.path = path;
-        ap.goalCell = [target % COLS, (target - (target % COLS)) / COLS];
-      }
-
-      // Melee guards stand still for MELEE_WINDUP seconds, then the slash kills anything within MELEE_SLASH_REACH
-      // (with line of sight). The bot used to ignore this and keep walking into it. When a slash is winding up
-      // nearby, try every direction, simulate running that way for the time left, and pick the one that ends out of
-      // reach (or out of the guard's line of sight), staying off other guards' sight cones.
-      function dodgeMelee() {
-        let threat = null, threatD = 99;
-        for (const g of guards) {
-          if (g.dead || !g.melee || (g.stunTimer || 0) > 0 || !(g.slashT > 0)) continue;
-          const d = Math.hypot(g.x - player.x, g.y - player.y);
-          if (d < MELEE_SLASH_REACH + 1.2 && d < threatD && hasLineOfSight(g.x, g.y, player.x, player.y)) { threat = g; threatD = d; }
-        }
-        if (!threat) return null;
-        const g = threat;
-        const T = Math.max(0.15, g.slashT);
-        const stepLen = 0.15;
-        let best = null, bestScore = -1e9;
-        for (let k = 0; k < 24; k++) {
-          const a = (k / 24) * Math.PI * 2;
-          const ux = Math.cos(a), uy = Math.sin(a);
-          let x = player.x, y = player.y;
-          const steps = Math.max(1, Math.ceil((T * PLAYER_SPEED) / stepLen));
-          let moved = 0;
-          for (let i = 0; i < steps; i++) {
-            const nx = x + ux * stepLen, ny = y + uy * stepLen;
-            if (!canPlayerOccupy(nx, ny, 0.26) || blockedByBig(nx, ny)) break;
-            x = nx; y = ny; moved++;
-          }
-          const dEnd = Math.hypot(x - g.x, y - g.y);
-          const los = hasLineOfSight(g.x, g.y, x, y);
-          const safe = dEnd >= MELEE_SLASH_REACH + 0.25 || !los;
-          let score = (safe ? 100 : 0) + Math.min(dEnd, 4) * 8 + moved * 0.2;
-          if (grid[idx(Math.floor(x), Math.floor(y))] === BUSH) score += 6;
-          for (const o of guards) {
-            if (o === g || o.dead || (o.stunTimer || 0) > 0) continue;
-            const od = Math.hypot(o.x - x, o.y - y);
-            if (od < 1.2) score -= 40; // do not run into another guard
-            else if (od < (o.sight || SIGHT_RANGE) && inVisionCone(o, x, y) && hasLineOfSight(o.x, o.y, x, y)) score -= 25;
-          }
-          if (score > bestScore) { bestScore = score; best = { dx: ux, dy: uy }; }
-        }
-        return best;
-      }
-
-      function dodgeBullets() {
-        const threats = [];
-        for (const b of bullets) {
-          const sp = Math.hypot(b.vx, b.vy);
-          if (sp < 0.01) continue;
-          const ux = b.vx / sp, uy = b.vy / sp;
-          const rx = player.x - b.x, ry = player.y - b.y;
-          const along = rx * ux + ry * uy;
-          if (along < -0.5 || along > 14.0) continue;
-          const side = Math.abs(rx * -uy + ry * ux);
-          if (side > 2.2) continue;
-          threats.push({ x: b.x, y: b.y, ux, uy, urgency: Math.max(0.2, along) });
-        }
-        if (!threats.length) return null;
-
-        let routeX = null, routeY = null;
-        if (ap.hide >= 0) { routeX = (ap.hide % COLS) + 0.5; routeY = Math.floor(ap.hide / COLS) + 0.5; }
-        else if (ap.path && ap.path.length) {
-          const lookIdx = Math.min(2, ap.path.length - 1);
-          routeX = ap.path[lookIdx][0] + 0.5; routeY = ap.path[lookIdx][1] + 0.5;
-        } else if (ap.goal && !ap.goal.collected && ap.action === 'grabbing diamond') {
-          routeX = ap.goal.x + 0.5; routeY = ap.goal.y + 0.5;
-        } else if (ap.goalCell) {
-          routeX = ap.goalCell[0] + 0.5; routeY = ap.goalCell[1] + 0.5;
-        }
-
-        let bestDir = null;
-        let bestScore = -1e9;
-        const candidateDirs = [...DIRS8, [2, 1], [2, -1], [-2, 1], [-2, -1], [1, 2], [1, -2], [-1, 2], [-1, -2]];
-        for (const [dx, dy] of candidateDirs) {
-          const len = Math.hypot(dx, dy) || 1;
-          const vx = dx / len, vy = dy / len;
-          let step = 0.65;
-          let tx = player.x + vx * step;
-          let ty = player.y + vy * step;
-          if (!canPlayerOccupy(tx, ty, 0.26)) {
-            step = 0.35;
-            tx = player.x + vx * step;
-            ty = player.y + vy * step;
-            if (!canPlayerOccupy(tx, ty, 0.26)) continue;
-          }
-
-          let score = 0;
-          for (const t of threats) {
-            const perpNow = Math.abs((player.x - t.x) * -t.uy + (player.y - t.y) * t.ux);
-            const perpNext = Math.abs((tx - t.x) * -t.uy + (ty - t.y) * t.ux);
-            const weight = 1 / Math.max(0.5, t.urgency);
-            score += (perpNext - perpNow) * weight * 36 + perpNext * weight * 14;
-            if (perpNext < 0.75) score -= 45 * weight;
-          }
-          const ncx = Math.floor(tx), ncy = Math.floor(ty);
-          let openNeighbors = 0;
-          for (const [ox, oy] of DIRS8) if (isBotWalkable(ncx + ox, ncy + oy)) openNeighbors++;
-          score += openNeighbors * 1.3;
-          if (openNeighbors <= 2) score -= 9.0;
-
-          for (const g of guards) {
-            if (g.dead) continue;
-            const dNow = Math.hypot(player.x - g.x, player.y - g.y);
-            const dNext = Math.hypot(tx - g.x, ty - g.y);
-            if (dNow < 8.5) score += (dNext - dNow) * 10.5;
-            const predX = g.path && g.path.length ? (g.path[0][0] + 0.5) : (g.x + (g.vx || 0) * 0.45);
-            const predY = g.path && g.path.length ? (g.path[0][1] + 0.5) : (g.y + (g.vy || 0) * 0.45);
-            if (Math.hypot(g.vx || 0, g.vy || 0) > 0.1 || (g.path && g.path.length)) {
-              score += (Math.hypot(tx - predX, ty - predY) - Math.hypot(player.x - predX, player.y - predY)) * 8.0;
-            }
-          }
-          if (routeX !== null && routeY !== null) {
-            const toRx = routeX - player.x, toRy = routeY - player.y;
-            const rLen = Math.hypot(toRx, toRy) || 1;
-            score += ((vx * toRx + vy * toRy) / rLen) * (ap.hide >= 0 ? 7.5 : 4.0);
-          }
-          if (canPlayerOccupy(player.x + vx * 1.15, player.y + vy * 1.15, 0.26)) score += 2.5;
-          if (score > bestScore) { bestScore = score; bestDir = { dx: vx, dy: vy }; }
-        }
-        return bestDir;
-      }
-
-      // Failed lures, remembered per guard and per blocked route cell.
-      function apRememberFailedLure(g, routeKey) {
-        ap.checks.failed = true;
-        let routes = ap.lureMemory.get(g);
-        if (!routes) { routes = new Map(); ap.lureMemory.set(g, routes); }
-        const m = routes.get(routeKey) || { failures: 0, blockedUntil: 0 };
-        m.failures++;
-        m.blockedUntil = simTime + Math.min(30, 8 + m.failures * 7);
-        routes.set(routeKey, m);
-      }
-      function apLureRecentlyFailed(g, routeKey) {
-        const m = ap.lureMemory.get(g)?.get(routeKey);
-        return !!m && simTime < m.blockedUntil;
-      }
-      function apCleanLureMemory() {
-        for (const [g, routes] of ap.lureMemory) {
-          if (g.dead || !guards.includes(g)) { ap.lureMemory.delete(g); continue; }
-          // the failure count outlives the cooldown, so repeat failures wait longer
-          for (const [key, m] of routes) if (simTime - m.blockedUntil > 60) routes.delete(key);
-        }
-      }
-      // A few seconds after the sound maker goes down, check whether the guards left the route.
-      function apUpdateLureAttempt() {
-        const attempt = ap.lureAttempt;
-        if (!attempt || simTime - attempt.startedAt < 3.0) return;
-        for (const b of attempt.blockers) {
-          const g = b.guard;
-          // a guard that is gone, stunned or now hunting the bot says nothing about the lure
-          if (!guards.includes(g) || g.dead || (g.stunTimer || 0) > 0 || g.sees || g.state === 'chase') continue;
-          if (Math.hypot(g.x - (b.routeX + 0.5), g.y - (b.routeY + 0.5)) < b.startDistance + 1.5) apRememberFailedLure(g, b.routeKey);
-        }
-        ap.lureAttempt = null;
-      }
-
-      // Sound lure: when a calm guard sits next to the route the bot wants to take, the bot walks to a spot
-      // that pulls that guard away from the route (and not across it). Returns the throw point or null.
-      function findLurePoint() {
-        const wp = ap.wantPath;
-        if (!wp || !wp.length || simTime - (ap.wantPathT || -99) > 1.5) return null;
-        const ahead = wp.slice(0, 16);
-        const blockers = [];
-        for (const g of guards) {
-          if (g.dead || g.boss || (g.stunTimer || 0) > 0 || g.sees || g.state === 'chase' || g.alertT > 0) continue;
-          const reach = Math.min(g.sight || SIGHT_RANGE, 8);
-          let near = null, nd = 99;
-          for (const c of ahead) {
-            const d = Math.hypot(c[0] + 0.5 - g.x, c[1] + 0.5 - g.y);
-            if (d < nd) { nd = d; near = c; }
-          }
-          if (near && nd < reach && hasLineOfSight(g.x, g.y, near[0] + 0.5, near[1] + 0.5)) {
-            const routeKey = `${near[0]},${near[1]}`;
-            if (!apLureRecentlyFailed(g, routeKey)) blockers.push({ g, nd, near, routeKey });
-          }
-        }
-        if (!blockers.length) return null;
-        const sx = Math.floor(player.x), sy = Math.floor(player.y);
-        const R = 8;
-        let best = null, bestScore = -1e9;
-        for (let dy = -R; dy <= R; dy++) {
-          for (let dx = -R; dx <= R; dx++) {
-            const th = Math.hypot(dx, dy);
-            if (th > R) continue;
-            const x = sx + dx, y = sy + dy;
-            if (!isGuardWalkable(x, y) || !canPlayerOccupy(x + 0.5, y + 0.5, 0.26)) continue;
-            if (!hasClearCorridor(player.x, player.y, x + 0.5, y + 0.5, 0.26)) continue;
-            let pd = 99;
-            for (const c of ahead) pd = Math.min(pd, Math.hypot(c[0] + 0.5 - (x + 0.5), c[1] + 0.5 - (y + 0.5)));
-            if (pd < 5) continue; // the noise itself must not sit on the route
-            let score = 0, ok = true;
-            for (const b of blockers) {
-              if (Math.hypot(x + 0.5 - b.g.x, y + 0.5 - b.g.y) > SOUND_MAKER_RADIUS - 1) { ok = false; break; } // guard must hear it
-              const td = Math.hypot(x + 0.5 - (b.near[0] + 0.5), y + 0.5 - (b.near[1] + 0.5));
-              if (td < b.nd + 3) { ok = false; break; } // must lead the guard away from the route, not across it
-              score += td - b.nd;
-            }
-            if (!ok) continue;
-            score += Math.min(pd, 12) * 0.8 - th * 0.2;
-            if (score > bestScore) { bestScore = score; best = { x: x + 0.5, y: y + 0.5 }; }
-          }
-        }
-        if (best) ap.checks.spot = true;
-        if (best) best.blockers = blockers.map(b => ({
-          guard: b.g, routeKey: b.routeKey, routeX: b.near[0], routeY: b.near[1], startDistance: b.nd
-        }));
-        return best;
-      }
-
-      // Progress monitor: walking in circles is not progress. Diamonds and stunned
-      // or defeated guards reset the stall timer; long travel only reduces it.
-      function updateApRisk(dt) {
-        let livingGuards = 0;
-        for (const g of guards) if (!g.dead) livingGuards++;
-
-        if (!ap.progressSnapshot) {
-          ap.progressSnapshot = { diamonds: collectedDiamonds, stuns: runStuns, guards: livingGuards };
-          ap.anchor = { x: player.x, y: player.y };
-          ap.stallT = 0;
-        }
-        const snap = ap.progressSnapshot;
-        // summoned guards raise the baseline, so defeating them still counts
-        if (livingGuards > snap.guards) snap.guards = livingGuards;
-
-        if (collectedDiamonds > snap.diamonds || runStuns > snap.stuns || livingGuards < snap.guards) {
-          snap.diamonds = collectedDiamonds;
-          snap.stuns = runStuns;
-          snap.guards = livingGuards;
-          ap.anchor = { x: player.x, y: player.y };
-          ap.stallT = 0;
-        } else {
-          ap.stallT += dt;
-          if (Math.hypot(player.x - ap.anchor.x, player.y - ap.anchor.y) >= 5) {
-            ap.anchor = { x: player.x, y: player.y };
-            ap.stallT = Math.max(0, ap.stallT - 6);
-          }
-        }
-
-        ap.risk = Math.max(0, Math.min(1, (ap.stallT - AP_RISK_START) / AP_RISK_RAMP));
-        if (ap.risk >= 0.65) ap.recovery = true;
-        else if (ap.risk <= 0.15) ap.recovery = false;
-      }
-
-      // Nearest tile (or bush) that no active guard can see; returns a move direction toward it, or null.
-      // true when a guard's vision cone currently covers this spot with a clear line (the bot is being looked at)
-      function apCellWatched(x, y) {
-        return guards.some(g => !g.dead && (g.stunTimer || 0) <= 0 &&
-          Math.hypot(g.x - x, g.y - y) < (g.sight || SIGHT_RANGE) + 1.5 &&
-          inVisionCone(g, x, y) && hasLineOfSight(g.x, g.y, x, y));
-      }
-      function apCutSight() {
-        if (!ap.cut || Math.abs(simTime - ap.cut.t) > 0.2) {
-          const watchers = guards.filter(g => !g.dead && (g.stunTimer || 0) <= 0);
-          const hidden = (x, y) => (grid[idx(x, y)] === BUSH ? !apCellWatched(x + 0.5, y + 0.5) : watchers.every(g => Math.hypot(g.x - x - 0.5, g.y - y - 0.5) > (g.sight || SIGHT_RANGE) + 1.5 || !hasLineOfSight(g.x, g.y, x + 0.5, y + 0.5)));
-          const sx = Math.floor(player.x), sy = Math.floor(player.y), prev = new Map([[idx(sx, sy), -1]]), q = [[sx, sy, 0]];
-          let found = -1;
-          for (let h = 0; h < q.length && found < 0; h++) {
-            const [x, y, d] = q[h];
-            if (d > 0 && hidden(x, y)) { found = idx(x, y); break; }
-            if (d >= 12) continue;
-            for (const [dx, dy] of DIRS4) {
-              const nx = x + dx, ny = y + dy;
-              if (!inBounds(nx, ny) || prev.has(idx(nx, ny)) || !isBotWalkable(nx, ny)) continue;
-              prev.set(idx(nx, ny), idx(x, y)); q.push([nx, ny, d + 1]);
-            }
-          }
-          const path = [];
-          for (let c = found; c >= 0 && c !== idx(sx, sy); c = prev.get(c)) path.unshift([c % COLS, Math.floor(c / COLS)]);
-          ap.cut = { t: simTime, path };
-        }
-        const path = ap.cut.path;
-        while (path.length && Math.hypot(path[0][0] + 0.5 - player.x, path[0][1] + 0.5 - player.y) < 0.25) path.shift();
-        if (!path.length) return null;
-        const vx = path[0][0] + 0.5 - player.x, vy = path[0][1] + 0.5 - player.y, l = Math.hypot(vx, vy) || 1;
-        return { dx: vx / l, dy: vy / l };
-      }
-
-      // Cornered: sidestep across a guard's aim in the last moment of its wind-up (the shot is already locked on the old spot).
-      function apDuckShot() {
-        for (const g of guards) {
-          if (g.dead || (g.stunTimer || 0) > 0 || !g.windingUp || !(g.windupTimer > 0 && g.windupTimer < 0.22)) continue;
-          const dx = player.x - g.x, dy = player.y - g.y, d = Math.hypot(dx, dy) || 1;
-          if (d > (g.sight || SIGHT_RANGE) + 2 || !hasLineOfSight(g.x, g.y, player.x, player.y)) continue;
-          const px = -dy / d, py = dx / d, sd = ap.duckSide || 1;
-          for (const sgn of [sd, -sd]) {
-            if (canPlayerOccupy(player.x + px * sgn * 0.9, player.y + py * sgn * 0.9, 0.26)) { ap.duckSide = -sgn; return { dx: px * sgn, dy: py * sgn }; }
+          for (const [ox, oy] of DIRS4) {
+            const nx = x + ox, ny = y + oy, j = ny * COLS + nx;
+            if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS || from.has(j) || !canPlayerOccupy(nx + 0.5, ny + 0.5, 0.26) || blockedByBig(nx + 0.5, ny + 0.5)) continue;
+            if (live.some(g => Math.hypot(g.x - nx - 0.5, g.y - ny - 0.5) < 1.8)) continue;
+            from.set(j, i); queue.push(j);
           }
         }
         return null;
       }
-      // Guard memory: guards behind failed strikes are avoided for a while.
-      function apGetGuardMemory(g) {
-        let m = ap.guardMemory.get(g);
-        if (!m) { m = { failures: 0, lastFailure: -Infinity, blockedUntil: 0, lastReason: '' }; ap.guardMemory.set(g, m); }
-        return m;
-      }
-      function apRememberGuardFailure(g, reason = 'failed interaction') {
-        const m = apGetGuardMemory(g);
-        m.failures++;
-        m.lastFailure = simTime;
-        m.lastReason = reason;
-        m.blockedUntil = simTime + Math.min(12, 2 + m.failures * 2);
-        if (ap.targetGuard === g) { ap.targetGuard = null; ap.targetLock = 0; }
-      }
-      function apRememberGuardSuccess(g) {
-        const m = apGetGuardMemory(g);
-        m.failures = Math.max(0, m.failures - 2);
-        m.blockedUntil = 0;
-        m.lastReason = '';
-      }
-      function apUpdateGuardMemory() {
-        for (const [g, m] of ap.guardMemory) {
-          if (g.dead) { ap.guardMemory.delete(g); continue; }
-          if (simTime - m.lastFailure > 25 && m.failures > 0) { m.failures--; m.lastFailure = simTime; }
-          if (m.blockedUntil <= simTime) m.blockedUntil = 0;
+      function apLieLow(dt) {
+        // too many guards around: a bush is mandatory, whatever else auto play was doing
+        const crowd = guards.filter(g => !g.dead && (g.stunTimer || 0) <= 0 && Math.hypot(g.x - player.x, g.y - player.y) < 7).length >= 3 &&
+          guards.some(g => !g.dead && ((g.alertT || 0) > 0 || g.state === 'chase')) && !guards.some(g => !g.dead && g.sees);
+        if (crowd && !ap.lay && !(ap.bushCd > simTime && ap.bushCd < simTime + 16)) {
+          const path = apFindBush();
+          if (path && path.length <= 4) ap.lay = { t: simTime, next: 0, path: [], min: 2, max: 8 };
         }
-      }
-      // Higher is better; -Infinity means not a usable target.
-      function apEvaluateGuardTarget(g) {
-        if (!g || g.dead || (g.stunTimer || 0) > 0) return -Infinity;
-        const dist = Math.hypot(g.x - player.x, g.y - player.y);
-        const m = apGetGuardMemory(g);
-        if (m.blockedUntil > simTime) return -Infinity;
-        let score = 100 - dist * 5;
-        if (g.state === 'chase') score += 24;
-        if (g.sees) score += 18;
-        if (g.boss && ap.bossHunt) score += 35;
-        if (isBehindGuard(g)) score += 28;
-        if (hasLineOfSight(g.x, g.y, player.x, player.y)) score -= 12;
-        score -= m.failures * 18;
-        if (dist > 14) score -= (dist - 14) * 3;
-        return score;
-      }
-      // Keeps the current target unless another is clearly better. "usable" limits the candidates.
-      function apSelectGuardTarget(usable = () => true) {
-        apUpdateGuardMemory();
-        let best = null, bestScore = -Infinity;
-        for (const g of guards) {
-          if (!usable(g)) continue;
-          const score = apEvaluateGuardTarget(g);
-          if (score > bestScore) { bestScore = score; best = g; }
+        // everyday hiding: guards are hunting nearby, none has eyes on us, and a bush is close
+        if (!ap.lay && !(strikeCooldown <= 0.5 && guards.filter(g => !g.dead && (g.stunTimer || 0) <= 0 && Math.hypot(g.x - player.x, g.y - player.y) < 3).length === 1) && !(ap.bushCd > simTime && ap.bushCd < simTime + 16) && !(ap.riskUntil > simTime && ap.riskUntil < simTime + 3) &&
+            !guards.some(g => !g.dead && g.sees) &&
+            guards.some(g => !g.dead && (g.stunTimer || 0) <= 0 && (g.state === 'chase' || (g.alertT || 0) > 0) && Math.hypot(g.x - player.x, g.y - player.y) < 8)) {
+          const path = apFindBush();
+          if (path && path.length <= 4) ap.lay = { t: simTime, next: 0, path: [], min: 2, max: 6 };
         }
-        const current = ap.targetGuard;
-        if (best && current && current !== best && usable(current)) {
-          const currentScore = apEvaluateGuardTarget(current);
-          if (Number.isFinite(currentScore) && bestScore <= currentScore + 30) return current;
+        const lay = ap.lay;
+        if (!lay) return null;
+        const age = simTime - lay.t;
+        const calm = guards.every(g => g.dead || (g.stunTimer || 0) > 0 || ((g.alertT || 0) <= 0 && g.state !== 'chase' && Math.hypot(g.x - player.x, g.y - player.y) > 5));
+        if (age < 0 || age > (lay.max || 12) || (age > (lay.min || 4) && calm)) { ap.lay = null; ap.next = 0; ap.bushCd = simTime + 8; return null; }
+        ap.mark = { x: player.x, y: player.y, t: simTime }; // waiting here is not being stuck
+        ap.gain = { n: collectedDiamonds, t: simTime };
+        ap.riskUntil = 0;
+        if (simTime >= lay.next || simTime < lay.next - 1) {
+          lay.next = simTime + 0.5;
+          const path = apFindBush();
+          lay.path = path || apFindHide();
         }
-        if (best !== current) { ap.targetGuard = best; ap.targetLock = best ? 2 : 0; ap.lastTargetChange = simTime; }
-        return best;
+        while (lay.path.length && Math.hypot(lay.path[0][0] + 0.5 - player.x, lay.path[0][1] + 0.5 - player.y) < 0.2) lay.path.shift();
+        ap.action = lay.path.length ? 'running to bush' : 'waiting in hiding';
+        if (!lay.path.length) return { dx: 0, dy: 0 };
+        return apSmoothDir(lay.path[0][0] + 0.5 - player.x, lay.path[0][1] + 0.5 - player.y, dt);
       }
 
-      // Where to stand to stab g from behind, or null if no rear spot can be walked to directly.
-      function apRearSpot(g) {
-        let spot = null, bestScore = Infinity;
-        const rear = g.facing + Math.PI;
-        for (const off of [0, -0.45, 0.45, -0.85, 0.85]) {
-          const a = rear + off, tx = g.x + Math.cos(a) * 0.9, ty = g.y + Math.sin(a) * 0.9;
-          if (!canPlayerOccupy(tx, ty, 0.26) || !hasClearCorridor(player.x, player.y, tx, ty, 0.26)) continue;
-          const score = Math.hypot(tx - player.x, ty - player.y) + Math.abs(off) * 1.5;
-          if (score < bestScore) { bestScore = score; spot = { x: tx, y: ty }; }
+      function apMove(dt) {
+        ap.charging = false;
+        if (gameState !== 'playing') return { dx: 0, dy: 0 };
+        if (bench.active && simTime > AUTO_TEST_MAX_SIM_TIME) { finalizeBenchRun('timeout'); return { dx: 0, dy: 0 }; }
+        const lying = apLieLow(dt);
+        if (lying) return lying;
+        const grab = apGrab();
+        if (grab) return grab;
+        const risking = ap.riskUntil > simTime && ap.riskUntil < simTime + 3;
+        const answer = risking ? null : apAnswerAim();
+        if (answer) return answer;
+        const stalk = risking ? null : apStalk();
+        if (stalk) return stalk;
+        if (!risking && !(ap.breakAt > simTime && ap.breakAt < simTime + 1) && apCornered()) {
+          ap.path = apBreakOut(); ap.action = 'breaking out';
+          ap.breakAt = ap.hideUntil = simTime + 0.7;
         }
-        return spot;
-      }
-
-      function apSetCombatState(state, target = null) {
-        const c = ap.combat;
-        if (target !== c.target) c.attempts = 0;
-        c.state = state;
-        c.target = target;
-        c.stateT = 0;
-        c.verifyT = 0;
-      }
-
-      // Give up on a guard: combat stays off briefly so the bot goes back to its objective.
-      function apAbandonCombat(reason) {
-        const r = ap.combatRecovery;
-        r.previousTarget = ap.combat.target;
-        r.reason = reason;
-        r.active = true;
-        r.timer = 0;
-        r.objectiveResume = true;
-        apSetCombatState('IDLE');
-        ap.targetGuard = null; // guard memory is kept
-      }
-      function apRecoveryStep(dt) {
-        const r = ap.combatRecovery;
-        if (!r.active) return false;
-        r.timer += dt;
-        if (r.timer < r.duration) return true;
-        r.active = false;
-        r.timer = 0;
-        r.previousTarget = null;
-        return false;
-      }
-      function apGetCombatDebug() {
-        const c = ap.combat, r = ap.combatRecovery;
-        return `${c.state} ${c.attempts}/${c.maxAttempts}${r.active ? ' | backing off: ' + r.reason : ''}`;
-      }
-
-      // One attack at a time: approach, reposition, strike, verify.
-      function apCombatStep(dt, ctx) {
-        const c = ap.combat;
-        c.stateT += dt;
-        c.attemptCooldown = Math.max(0, c.attemptCooldown - dt);
-
-        // VERIFY comes first: a guard that was just stunned is no longer a "valid target"
-        if (c.state === 'VERIFY') {
-          const g = c.target;
-          c.verifyT += dt;
-          if (ctx.isTargetStunned(g) || ctx.isTargetDefeated(g)) { apSetCombatState('IDLE'); return false; }
-          if (c.verifyT < 0.35) return true;
-          apRememberGuardFailure(g, 'attack had no effect');
-          if (c.attempts >= c.maxAttempts) apAbandonCombat('attack had no effect');
-          else apSetCombatState('REPOSITION', g);
-          return true;
+        const hiding = !risking && ap.hideUntil > simTime && ap.hideUntil < simTime + 2 && ap.path.length > 0; // hold the retreat before replanning
+        if (!hiding && !(simTime < ap.next && simTime > ap.next - 1)) {
+          ap.next = simTime + 0.25; apPlan();
+          // seen, or no way forward: look for somewhere to hide
+          if (!ap.path.length && !risking) { ap.path = apFindHide(); ap.action = 'hiding'; ap.next = simTime + 0.8; }
         }
-
-        if (c.state !== 'IDLE' && !ctx.isValidTarget(c.target)) apSetCombatState('IDLE');
-        if (c.state === 'IDLE') {
-          const next = apSelectGuardTarget(ctx.isValidTarget);
-          if (!next) return false;
-          apSetCombatState('APPROACH', next);
+        if (risking) ap.action = 'risking it';
+        const charge = apCharge(); // a lone guard close by gets stabbed, risking it or not
+        if (charge) { ap.charging = true; return charge; }
+        let dir = { dx: 0, dy: 0 };
+        for (let k = Math.min(8, ap.path.length - 1); k > 0; k--) {
+          if (apSegmentSafe(ap.path[k][0] + 0.5, ap.path[k][1] + 0.5)) { ap.path.splice(0, k); break; }
         }
-        const g = c.target;
-
-        if (c.state === 'APPROACH' || c.state === 'REPOSITION') {
-          if (ctx.inStrikeRange(g) && ctx.canAttackFromHere(g)) apSetCombatState('READY', g);
-          else {
-            ctx.moveToAttackPosition(g);
-            if (c.state === 'APPROACH' && c.stateT > 3 && ctx.inStrikeRange(g)) apSetCombatState('REPOSITION', g);
-            else if (c.stateT > (c.state === 'APPROACH' ? 5 : 3)) {
-              const reason = c.state === 'APPROACH' ? 'approach timeout' : 'bad attack angle';
-              apRememberGuardFailure(g, reason);
-              apAbandonCombat(reason);
-              return false;
-            }
-            return true;
-          }
-        }
-
-        // READY: recheck everything right before striking
-        if (!ctx.inStrikeRange(g) || !ctx.canAttackFromHere(g)) {
-          apSetCombatState('APPROACH', g);
-          ctx.moveToAttackPosition(g);
-          return true;
-        }
-        if (c.attemptCooldown > 0) { ctx.moveToAttackPosition(g); return true; }
-        const result = ctx.tryAttack(g);
-        if (!result.attempted) { ctx.moveToAttackPosition(g); return true; } // cooldown: not a failure
-        c.attempts++;
-        c.attemptCooldown = 0.7;
-        apSetCombatState('VERIFY', g);
-        return true;
-      }
-
-      // Connects the state machine to the real game functions.
-      const AP_COMBAT_CTX = {
-        isValidTarget: (g) => !!g && !g.dead && !g.boss && !g.miniBoss && (g.stunTimer || 0) <= 0 &&
-          apGetGuardMemory(g).blockedUntil <= simTime &&
-          Math.hypot(g.x - player.x, g.y - player.y) <= 7.5 && !!apRearSpot(g),
-        inStrikeRange: (g) => Math.hypot(g.x - player.x, g.y - player.y) <= strikeReach(g) * 0.97 &&
-          hasLineOfSight(player.x, player.y, g.x, g.y),
-        canAttackFromHere: (g) => isBehindGuard(g),
-        moveToAttackPosition: (g) => {
-          const spot = apRearSpot(g);
-          if (!spot) return;
-          const vx = spot.x - player.x, vy = spot.y - player.y, l = Math.hypot(vx, vy) || 1;
-          ap.combatMove = { dx: vx / l, dy: vy / l };
-        },
-        tryAttack: (g) => {
-          if (strikeCooldown > 0) return { attempted: false, success: false };
-          const success = tryStrikeGuard(g);
-          if (success) apRememberGuardSuccess(g);
-          return { attempted: success || strikeCooldown > 0, success };
-        },
-        isTargetStunned: (g) => (g.stunTimer || 0) > 0,
-        isTargetDefeated: (g) => !!g.dead
-      };
-
-      // Returns the bot's movement while combat is in control, or null to let other logic decide.
-      function apCombatMove(dt) {
-        if (ap.combatRecovery.active) return null;
-        if (ap.combatT === simTime) return null; // at most one combat step per frame
-        // a free hit on another chasing guard wins: leave this frame to the strike code
-        if (strikeCooldown <= 0 && guards.some(g => g !== ap.combat.target && !g.dead && !g.boss && (g.stunTimer || 0) <= 0 &&
-          g.state === 'chase' && AP_COMBAT_CTX.inStrikeRange(g) && isBehindGuard(g))) return null;
-        // dodges only pause an attempt; only a long gap drops it, so the timeouts can still fire
-        if (simTime - ap.combatT > 3) apSetCombatState('IDLE');
-        ap.combatT = simTime;
-        ap.combatMove = null;
-        if (!apCombatStep(dt, AP_COMBAT_CTX)) return null;
-        return ap.combatMove || { dx: 0, dy: 0 };
-      }
-
-      // Sniper: once the laser locks, step out of the beam before the shot lands.
-      function dodgeSniper() {
-        let best = null, bestScore = -1e9, found = false;
-        for (const g of guards) {
-          if (g.dead || g.kind !== 'sniper' || !g.snipeLocked || g.snipeAngle == null || (g.stunTimer || 0) > 0) continue;
-          const c = Math.cos(g.snipeAngle), s = Math.sin(g.snipeAngle);
-          const px = player.x - g.x, py = player.y - g.y;
-          if (px * c + py * s < 0 || Math.abs(-px * s + py * c) > 1.1 || !hasShotLineOfSight(g.x, g.y, player.x, player.y)) continue;
-          found = true;
-          const T = Math.max(0.12, Math.min(0.5, g.windupTimer || 0.12));
-          for (let k = 0; k < 24; k++) {
-            const a = (k / 24) * Math.PI * 2, ux = Math.cos(a), uy = Math.sin(a);
-            let x = player.x, y = player.y;
-            const steps = Math.max(1, Math.ceil(T * PLAYER_SPEED / 0.12));
-            for (let i = 0; i < steps; i++) {
-              const nx = x + ux * 0.12, ny = y + uy * 0.12;
-              if (!canPlayerOccupy(nx, ny, 0.26) || blockedByBig(nx, ny)) break;
-              x = nx; y = ny;
-            }
-            const ex = x - g.x, ey = y - g.y;
-            const perp = Math.abs(-ex * s + ey * c);
-            const safe = perp > SNIPER_HIT_R + 0.45 || ex * c + ey * s < 0 || !hasShotLineOfSight(g.x, g.y, x, y);
-            let score = (safe ? 100 : 0) + Math.min(perp, 2) * 20;
-            for (const o of guards) {
-              if (o === g || o.dead || (o.stunTimer || 0) > 0) continue;
-              if (Math.hypot(o.x - x, o.y - y) < 1.2) score -= 40;
-            }
-            if (score > bestScore) { bestScore = score; best = { dx: ux, dy: uy }; }
-          }
-        }
-        return found ? best : null;
-      }
-
-      // Grenade: leave the blast circle (or put a wall between the bot and the centre) before the fuse runs out.
-      function dodgeGrenade() {
-        const live = grenades.filter(gr => gr.flight + GRENADE_FUSE - gr.t > 0);
-        if (!live.length) return null;
-        const inBlast = (x, y) => live.some(gr => {
-          const d = Math.hypot(x - gr.x1, y - gr.y1);
-          return d < GRENADE_RADIUS + 0.35 && (d < 0.9 || hasShotLineOfSight(gr.x1, gr.y1, x, y));
-        });
-        const near = live.some(gr => Math.hypot(player.x - gr.x1, player.y - gr.y1) < GRENADE_RADIUS + 0.5);
-        if (!near || !inBlast(player.x, player.y)) return null;
-        let best = null, bestScore = -1e9;
-        for (let k = 0; k < 24; k++) {
-          const a = (k / 24) * Math.PI * 2, ux = Math.cos(a), uy = Math.sin(a);
-          let x = player.x, y = player.y, moved = 0;
-          for (let i = 0; i < 12; i++) {
-            const nx = x + ux * 0.15, ny = y + uy * 0.15;
-            if (!canPlayerOccupy(nx, ny, 0.26) || blockedByBig(nx, ny)) break;
-            x = nx; y = ny; moved++;
-          }
-          let score = (inBlast(x, y) ? 0 : 100) + moved * 0.5;
-          for (const gr of live) score += Math.min(Math.hypot(x - gr.x1, y - gr.y1), GRENADE_RADIUS + 2) * 6;
-          for (const o of guards) {
-            if (o.dead || (o.stunTimer || 0) > 0) continue;
-            const od = Math.hypot(o.x - x, o.y - y);
-            if (od < 1.2) score -= 40;
-            else if (od < (o.sight || SIGHT_RANGE) && inVisionCone(o, x, y) && hasLineOfSight(o.x, o.y, x, y)) score -= 15;
-          }
-          if (score > bestScore) { bestScore = score; best = { dx: ux, dy: uy }; }
-        }
-        return best;
-      }
-
-      // Homing missile: it only steers while it can see the bot, so break line of sight and sidestep its path.
-      function dodgeHoming() {
-        const vis = bullets.filter(b => b.homing && Math.hypot(b.x - player.x, b.y - player.y) < HOMING_SENSE + 1 && hasShotLineOfSight(b.x, b.y, player.x, player.y));
-        if (!vis.length) return null;
-        let best = null, bestScore = -1e9;
-        for (let k = 0; k < 24; k++) {
-          const a = (k / 24) * Math.PI * 2, ux = Math.cos(a), uy = Math.sin(a);
-          let x = player.x, y = player.y, moved = 0;
-          for (let i = 0; i < 6; i++) {
-            const nx = x + ux * 0.2, ny = y + uy * 0.2;
-            if (!canPlayerOccupy(nx, ny, 0.26) || blockedByBig(nx, ny)) break;
-            x = nx; y = ny; moved++;
-          }
-          let score = moved * 0.5;
-          for (const b of vis) {
-            const sp = Math.hypot(b.vx, b.vy) || 1, bx = b.vx / sp, by = b.vy / sp;
-            const perp = Math.abs((x - b.x) * -by + (y - b.y) * bx);
-            const d = Math.hypot(x - b.x, y - b.y);
-            if (!hasShotLineOfSight(b.x, b.y, x, y)) score += 70;
-            score += Math.min(perp, 3) * 12 + Math.min(d, 8) * 3;
-            if (d < 1.2) score -= 60;
-          }
-          for (const o of guards) {
-            if (o.dead || (o.stunTimer || 0) > 0) continue;
-            if (Math.hypot(o.x - x, o.y - y) < 1.2) score -= 40;
-          }
-          if (score > bestScore) { bestScore = score; best = { dx: ux, dy: uy }; }
-        }
-        return best;
-      }
-
-      // Phase 1 controller: owns the record of what the bot is doing, logs every change of decision,
-      // and recovers when an action makes no progress (replans instead of repeating the same move)
-      const apCtl = { action: '', since: 0, px: 0, py: 0, stuck: 0, log: [] };
-      function apController(dt) {
-        const prevAction = ap.action;
-        const dir = autoPilotStep(dt);
-        const now = simTime;
-        if (ap.action !== apCtl.action) {
-          apCtl.log.push({ t: +now.toFixed(1), from: apCtl.action, to: ap.action });
-          if (apCtl.log.length > 40) apCtl.log.shift();
-          apCtl.action = ap.action; apCtl.since = now; apCtl.px = player.x; apCtl.py = player.y;
-        } else if (now - apCtl.since > 4 && Math.hypot(player.x - apCtl.px, player.y - apCtl.py) < 1.2) {
-          // no progress for 4s while doing the same thing: drop the route and replan from scratch
-          apCtl.stuck++;
-          apCtl.log.push({ t: +now.toFixed(1), from: ap.action, to: 'STUCK -> replan' });
-          ap.path = []; ap.goal = null; ap.goalCell = null;
-          apCtl.since = now; apCtl.px = player.x; apCtl.py = player.y;
+        while (ap.path.length > 1 && Math.hypot(ap.path[0][0] + 0.5 - player.x, ap.path[0][1] + 0.5 - player.y) < 0.25) ap.path.shift();
+        if (ap.path.length) {
+          const vx = ap.path[0][0] + 0.5 - player.x, vy = ap.path[0][1] + 0.5 - player.y;
+          if (Math.hypot(vx, vy) > 0.05) dir = apSmoothDir(vx, vy, dt);
         }
         return dir;
       }
-      window.apDebug = () => ({ action: apCtl.action, stuck: apCtl.stuck, log: apCtl.log.slice(-15) });
-
-      function autoPilotStep(dt) {
-        updateApRisk(dt);
-        apRecoveryStep(dt);
-        if (ap.resumeFrom && Math.hypot(player.x - ap.resumeFrom.x, player.y - ap.resumeFrom.y) > 0.5) { ap.checks.resume = true; ap.resumeFrom = null; }
-        const bossDodge = dodgeDirector();
-        if (bossDodge) { ap.action = 'dodging boss attack'; ap.timer = 0; return bossDodge; }
-        const meleeDodge = dodgeMelee();
-        if (meleeDodge) { ap.action = 'dodging slash'; ap.timer = 0; ap.path = []; return meleeDodge; }
-        const snipeDodge = dodgeSniper();
-        if (snipeDodge) { ap.action = 'dodging sniper beam'; ap.timer = 0; ap.path = []; return snipeDodge; }
-        const grenDodge = dodgeGrenade();
-        if (grenDodge) { ap.action = 'escaping grenade'; ap.timer = 0; ap.path = []; return grenDodge; }
-        const homeDodge = dodgeHoming();
-        if (homeDodge) { ap.action = 'dodging homing missile'; ap.timer = 0; return homeDodge; }
-        const dodge = dodgeBullets();
-        if (dodge) { ap.action = 'dodging'; ap.timer = 0; return dodge; }
-
-        if (gameState === 'playing') {
-          apUpdateLureAttempt();
-          apCleanLureMemory();
-          const seenNow = guards.some(g => !g.dead && g.sees);
-          const nearGuardDist = guards.reduce((m, g) => g.dead ? m : Math.min(m, Math.hypot(g.x - player.x, g.y - player.y)), 99);
-          // The bot can't throw the sound maker: it has to walk to the lure spot and set it down there.
-          const lureExposed = alertTimer > 0 || guards.some(g => !g.dead && (g.stunTimer || 0) <= 0 && (g.state === 'chase' || g.windingUp || g.sees ||
-            (Math.hypot(g.x - player.x, g.y - player.y) < (g.sight || SIGHT_RANGE) + 2 && inVisionCone(g, player.x, player.y) && hasLineOfSight(g.x, g.y, player.x, player.y))));
-          // shots or grenades in the air: dodge / flee first, no gadget stops
-          const shotsNear = grenades.length > 0 || bullets.some(b => Math.hypot(b.x - player.x, b.y - player.y) < 14) ||
-            guards.some(g => !g.dead && (g.stunTimer || 0) <= 0 && (g.windingUp || g.snipeLocked));
-          const canLure = !seenNow && !lureExposed && !shotsNear && soundMakers.length === 0 && soundMakerCooldown <= 0 && !isPlayerInBush();
-          if (ap.lure && (!canLure || simTime - ap.lure.t0 > 7 || !hasClearCorridor(player.x, player.y, ap.lure.x, ap.lure.y, 0.26))) ap.lure = null;
-          if (!ap.lure && canLure) {
-            const lp = findLurePoint();
-            if (lp) ap.lure = { x: lp.x, y: lp.y, t0: simTime, blockers: lp.blockers };
-          }
-          if (ap.lure) {
-            const lx = ap.lure.x - player.x, ly = ap.lure.y - player.y, ld = Math.hypot(lx, ly);
-            if (ld < 0.4) {
-              ap.lureAttempt = { startedAt: simTime, blockers: ap.lure.blockers || [] };
-              const before = soundMakers.length;
-              deploySoundMaker(); // placed right where the bot stands; then it carries on and moves away (the spot counts as dangerous)
-              if (soundMakers.length > before) { ap.checks.deploy = true; ap.resumeFrom = { x: player.x, y: player.y }; }
-              ap.lure = null;
-              ap.action = 'placing sound maker';
-              ap.path = []; ap.timer = 0;
-            } else {
-              ap.action = 'walking to place sound maker';
-              ap.path = [];
-              return { dx: lx / ld, dy: ly / ld };
-            }
-          }
-          // Gadgets only go down once the bot has broken line of sight: if guards can still see it, run to cover first.
-          const hunted = alertTimer > 0 || guards.some(g => !g.dead && g.state === 'chase');
-          const wantDecoy = hunted && !shotsNear && !decoy && decoyCooldown <= 0 && nearGuardDist < 9.5;
-          const calmHear = guards.some(g => !g.dead && (g.stunTimer || 0) <= 0 && !g.sees && g.state !== 'chase' && !(g.alertT > 0) &&
-            Math.hypot(g.x - player.x, g.y - player.y) < SOUND_MAKER_RADIUS + 2); // the noise would pull calm guards onto the bot
-          const wantSound = hunted && !shotsNear && !calmHear && soundMakers.length === 0 && soundMakerCooldown <= 0 && nearGuardDist < 11.0 && !isPlayerInBush();
-          // In a bush: set a decoy down right there, and stay put instead of walking out while a guard is looking this way (even if it has not spotted the bot).
-          const inBushNow = isPlayerInBush();
-          if (inBushNow && !decoy && decoyCooldown <= 0 && nearGuardDist < 11 && (hunted || seenNow || nearGuardDist < 9.5)) {
-            deployDecoy();
-            ap.action = 'decoy from bush';
-          }
-          // a bot in a bush that a guard is looking at does not sit there: it moves on (cut sight / flee / stun) like anywhere else
-          const cutDir = seenNow && hunted ? apCutSight() : null;
-          const closeHunter = guards.some(g => !g.dead && !g.boss && (g.stunTimer || 0) <= 0 &&
-            (g.state === 'chase' || g.sees) && Math.hypot(g.x - player.x, g.y - player.y) < 4.8);
-          if (seenNow && hunted && closeHunter && !shotsNear) {
-            const counter = apCombatMove(dt);
-            if (counter) { ap.action = 'counterattacking guard'; ap.path = []; return counter; }
-          }
-          if ((wantDecoy || wantSound) && seenNow && cutDir) {
-            ap.action = 'cutting sight before gadget'; ap.path = []; return cutDir;
-          } else if (seenNow && hunted && !cutDir) {
-            // Nowhere to hide: duck right before a shot lands, otherwise go behind the nearest guard and stun it.
-            const duck = apDuckShot();
-            if (duck) { ap.action = 'dodging the shot'; ap.path = []; return duck; }
-            const flank = apCombatMove(dt);
-            if (flank) { ap.action = 'flanking to stun'; ap.path = []; return flank; }
-          } else if (wantDecoy && !seenNow) {
-            deployDecoy();
-            ap.action = 'deploying decoy';
-          } else if (wantSound && !seenNow) {
-            deploySoundMaker();
-            ap.action = 'deploying sound maker';
-          }
-        }
-
-        // DETECTION meter says ALERTED (a guard is chasing the bot): keep running, never stop or sit in a bush, until it is no longer ALERTED.
-        if (gameState === 'playing' && guards.some(g => !g.dead && g.state === 'chase')) {
-          ap.runUntil = simTime + 2.5;
-        }
-        // A guard is looking at the bush the bot is in: do not sit there, walk out to cover nobody is watching.
-        if (gameState === 'playing' && apCellWatched(player.x, player.y)) {
-          ap.runUntil = simTime + 3.0; // keep moving for a few seconds so the guard cannot look at it again
-          const leave = apCutSight();
-          if (leave) { ap.action = isPlayerInBush() ? 'leaving watched bush' : 'running from sight'; ap.path = []; ap.hide = -1; ap.timer = 0; return leave; }
-        }
-
-        if (strikeCooldown <= 0 && gameState === 'playing') {
-          for (const g of guards) {
-            if (g.dead || (g.stunTimer || 0) > 0) continue;
-            const d = Math.hypot(g.x - player.x, g.y - player.y);
-            if (d <= strikeReach(g) * 0.97 && isBehindGuard(g) && hasLineOfSight(player.x, player.y, g.x, g.y)) {
-              const meleeNearby = guards.some(other =>
-                other !== g && !other.dead && (other.stunTimer || 0) <= 0 && other.melee &&
-                Math.hypot(other.x - player.x, other.y - player.y) <= (other.sight || SIGHT_RANGE) + 1.5 &&
-                hasLineOfSight(other.x, other.y, player.x, player.y)
-              );
-              const selfDefence = g.state === 'chase' || g.boss || (d <= 1.5 && !meleeNearby);
-              if (g.boss && g.shield > 0) continue;
-              if (selfDefence || !apWitnessAt(g, g.x, g.y, SIGHT_RANGE * 0.85)) {
-                if (tryStrikeGuard(g)) {
-                  apRememberGuardSuccess(g);
-                  ap.action = 'successful backstab';
-                } else {
-                  apRememberGuardFailure(g, 'failed strike');
-                  // target moved or became invalid: replan
-                  ap.action = 'rechecking strike target';
-                  ap.path = [];
-                  ap.timer = 0;
-                }
-                return { dx: 0, dy: 0 };
-              }
-            }
-          }
-        }
-
-        // If right behind a rooted, unarmored boss just outside strike reach, step in to close the gap
-        if (strikeCooldown <= 0 && gameState === 'playing') {
-          for (const g of guards) {
-            if (!g.boss || g.dead || (g.shield || 0) > 0) continue;
-            if ((g.recover || 0) <= 0 && (g.stunTimer || 0) <= 0) continue;
-            const d = Math.hypot(g.x - player.x, g.y - player.y);
-            if (d <= strikeReach(g) * 2.2 && isBehindGuard(g) && hasLineOfSight(player.x, player.y, g.x, g.y)) {
-              const ang = Math.atan2(g.y - player.y, g.x - player.x);
-              ap.action = 'lunging at boss';
-              return { dx: Math.cos(ang) * 0.95, dy: Math.sin(ang) * 0.95 };
-            }
-          }
-        }
-
-        ap.timer -= dt;
-        if (ap.timer <= 0 || !ap.path.length) {
-          ap.timer = 0.16;
-          planAuto();
-        }
-
-        const moved = Math.hypot(player.x - ap.lastPos.x, player.y - ap.lastPos.y);
-        if (moved < PLAYER_SPEED * dt * 0.15 && ap.action !== 'hiding in bush' && ap.action !== 'lying low' && ap.action !== 'waiting for exit clear' && ap.action !== 'ambushing at corner') {
-          ap.stuckAcc += dt;
-          if (ap.stuckAcc > 0.7) {
-            ap.stuckAcc = 0;
-            ap.blacklist.set(idx(Math.floor(player.x), Math.floor(player.y)), simTime + 3.5);
-            ap.path = [];
-            planAuto();
-          }
-        } else {
-          ap.stuckAcc = Math.max(0, ap.stuckAcc - dt * 2);
-        }
-        ap.lastPos.x = player.x;
-        ap.lastPos.y = player.y;
-
-        // The path ends on the gem's tile, so once the bot stands inside that tile the path is empty. A gem is only
-        // picked up within 0.62 of its centre (a tile corner is 0.71 away), so walk straight onto it instead of stopping.
-        const homeIn = (cx, cy) => {
-          const hx = cx - player.x, hy = cy - player.y, hd = Math.hypot(hx, hy);
-          return hd > 0.04 && hd < 1.6 && hasClearCorridor(player.x, player.y, cx, cy, 0.26) ? { dx: hx / hd, dy: hy / hd } : null;
-        };
-        if (!ap.path.length) {
-          if (ap.action === 'grabbing diamond' && ap.goal && !ap.goal.collected) {
-            const dir = homeIn(ap.goal.x + 0.5, ap.goal.y + 0.5);
-            if (dir) return dir;
-          }
-          return { dx: 0, dy: 0 };
-        }
-        const [tx, ty] = ap.path[0];
-        const gx = tx + 0.5, gy = ty + 0.5;
-        const dx = gx - player.x, dy = gy - player.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist < 0.25) {
-          ap.path.shift();
-          if (!ap.path.length) {
-            if (ap.action === 'grabbing diamond' && ap.goal && !ap.goal.collected) {
-              const dir = homeIn(ap.goal.x + 0.5, ap.goal.y + 0.5);
-              if (dir) return dir;
-            }
-            return { dx: 0, dy: 0 };
-          }
-        }
-        const [nx, ny] = ap.path[0];
-        const vx = (nx + 0.5) - player.x;
-        const vy = (ny + 0.5) - player.y;
-        const vLen = Math.hypot(vx, vy) || 1;
-        return { dx: vx / vLen, dy: vy / vLen };
-      }
-
       // Plain collision movement: each axis is tested on its own, so the player stops when it hits a wall.
       // No gliding along walls, no flush-to-wall snapping and no corner assist.
       function movePlayerSmooth(ix, iy, dt) {
@@ -9425,7 +8322,7 @@
             collectedCount++;
             const allDone = collectedDiamonds >= totalDiamonds;
             if (!bench.active) { sfx.pickup(allDone); pickupFx(p.x + 0.5, p.y + 0.5, !!p.big); }
-            alertEliteGuards(player.x, player.y); // elite guards always learn where you are, big pickup or not
+            if (!isPlayerInBush()) alertEliteGuards(player.x, player.y); // elite guards learn where you grabbed it, unless a bush hid you
             const deliveriesLeft = guards.some(m => m.minion && !m.dead && (m.dropCharges || 0) > 0);
             if (allDone && !deliveriesLeft) {
               let broke = false;
@@ -9446,7 +8343,7 @@
         if (inBounds(pgx, pgy) && grid[idx(pgx, pgy)] === HOLE) {
           gameState = 'lost';
           if (!bench.active) sfx.lose();
-          setStatus('Fell into a pit! Press R to try again.');
+          deathCause = 'Pit / Rơi hố'; setStatus('Fell into a pit! Press R to try again.');
         }
       }
 
@@ -9473,8 +8370,7 @@
           ctx.font = 'bold 11px Inter, system-ui, sans-serif';
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
-          ctx.fillText(`AUTO: ${ap.action}${(ap.risk || 0) > 0.3 ? ' (risky)' : ''} [${apGetCombatDebug()}]`, 14, HEIGHT - 18);
-          apDrawChecklist();
+          ctx.fillText(`AUTO: ${ap.action}${(ap.risk || 0) > 0.3 ? ' (risky)' : ''} `, 14, HEIGHT - 18);
         }
         ctx.restore();
       }
@@ -9614,7 +8510,7 @@
               gameState = 'lost';
               playerPopped = true;
               if (!bench.active) sfx.lose();
-              setStatus('Run down by the Iron Reaper! Press R to try again.');
+              deathCause = 'Boss charge / Boss lao vào'; setStatus('Run down by the Iron Reaper! Press R to try again.');
               return;
             }
             if (g.dashT <= 0) { g.dashT = 0; g.slashRecover = MELEE_RECOVER; }
@@ -9636,7 +8532,7 @@
                 gameState = 'lost';
                 playerPopped = true;
                 if (!bench.active) sfx.lose();
-                setStatus('Slashed by a melee guard! Press R to try again.');
+                deathCause = 'Melee / Cận chiến'; setStatus('Slashed by a melee guard! Press R to try again.');
                 return;
               }
             }
@@ -9693,7 +8589,7 @@
             gameState = 'lost';
             playerPopped = true;
             if (!bench.active) sfx.lose();
-            setStatus('Shot by a guard! Press R to try again.');
+            deathCause = 'Shot / Trúng đạn'; setStatus('Shot by a guard! Press R to try again.');
             return;
           }
         }
@@ -10573,6 +9469,7 @@
         lastSeenTime = simTime;
         alertTimer = Math.max(alertTimer, ALERT_TIME * 1.5);
         alarmPulse = { x, y, t0: simTime };
+        ap.lay = { t: simTime, next: 0, path: [] }; // auto play lies low in a bush
         if (!bench.active) { sfx.spot(); sfx.alarm(); addShake(4); fxRing(x, y, '#ff5a5f', 0.3, 8, 0.9, 3, 0.8); fxFlashScreen('255,60,80', 0.16, 0.4); }
         updateGuessProb();
         const cx = Math.floor(x), cy = Math.floor(y);
@@ -11449,7 +10346,9 @@
         } else {
           previewDirty = true;
           renderAutoTestStats();
-          if (autoPlay) resetRun();
+          // the level select toggle is for campaign and free play only; the editor has its own
+          if (autoPlay) { autoPlay = false; resetRun(); }
+          chkAuto.checked = false;
           refreshCampaignUI();
           setStatus(`Map Editor: select a tool and click or drag. Guard slots: ${guardBudgetUsed()} (special = 2). Tick "Show guard paths" to preview patrol routes.`);
         }
@@ -11465,6 +10364,20 @@
       // =========================================================================
       // Event Listeners
       // =========================================================================
+      chkAuto.addEventListener('change', () => { autoPlay = mode === 'edit' && chkAuto.checked; if (autoPlay) resetRun(); });
+      btnAutoTest.addEventListener('click', () => {
+        if (mode !== 'edit') setMode('edit');
+        const panel = document.getElementById('autoTestStats');
+        if (panel) panel.dataset.persisted = '1';
+        bench.targetRuns = Infinity;
+        bench.active = true;
+        renderAutoTestStats(true);
+        autoPlay = true;
+        chkAuto.checked = true;
+        previewDirty = true;
+        generateSmartMap({ silent: true, cols: COLS, rows: ROWS });
+        setStatus(`Auto-test ${bench.runs}/∞ — infinite batch simulation running...`);
+      });
       btnSound.addEventListener('click', () => {
         soundEnabled = !soundEnabled;
         btnSound.classList.toggle('active', soundEnabled);
@@ -11609,7 +10522,6 @@
         buildDefaultMap();
         if (mode === 'edit') setStatus('Default map restored: an empty room with a single wall layer. Pick a tool to build.');
       });
-      chkAuto.addEventListener('change', () => { autoPlay = mode === 'edit' && chkAuto.checked; if (autoPlay) resetRun(); });
       chkPaths.addEventListener('change', () => { previewDirty = true; previewTime = 0; });
       btnGenerate.addEventListener('click', () => {
         previewDirty = true;
@@ -11624,19 +10536,6 @@
       const btnGenerateSH = document.getElementById('btnGenerateSH');
       if (btnGenerateSH) btnGenerateSH.addEventListener('click', () => { previewDirty = true; generateStealthHeistMap({ cols: COLS, rows: ROWS }); });
 
-      btnAutoTest.addEventListener('click', () => {
-        if (mode !== 'edit') setMode('edit');
-        const panel = document.getElementById('autoTestStats');
-        if (panel) panel.dataset.persisted = '1';
-        bench.targetRuns = Infinity;
-        bench.active = true;
-        renderAutoTestStats(true);
-        autoPlay = true;
-        chkAuto.checked = true;
-        previewDirty = true;
-        generateSmartMap({ silent: true, cols: COLS, rows: ROWS });
-        setStatus(`Auto-test ${bench.runs}/∞ — infinite batch simulation running...`);
-      });
 
       palette.querySelectorAll('button[data-tool]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -13040,7 +11939,7 @@
         campaign.active = false;
         freePlay = true;
         freeMapNo++;
-        autoPlay = codeOK && !!campaign.auto; // with the code, the campaign auto-play option also drives free play (normal speed)
+        autoPlay = !!campaign.auto; // the level select toggle also drives free play
         previewDirty = true;
         const f = 1 + Math.random(); // free play: anywhere from 40x26 up to 80x52
         const useStealth = (freeMapNo % 2 === 0);
@@ -13134,12 +12033,12 @@
         resetTimer = setTimeout(resetConfirmCancel, RESET_GAP_MS);
       });
       const lblCampFast = document.getElementById('lblCampFast'), chkCampFast = document.getElementById('chkCampFast');
-      const autoAllowed = n => !!campaign.auto && (!!campaign.cleared[n] || (codeOK && campaign.fast));
+      const autoAllowed = n => !!campaign.auto; // the level select toggle works on any mission
       function refreshFast() { refreshGuessToggle(); lblCampFast.style.display = codeOK ? 'flex' : 'none'; const e = document.getElementById('campEdit'); if (e) e.style.display = codeOK ? 'flex' : 'none'; if (!codeOK) { campaign.fast = false; chkCampFast.checked = false; } }
       chkCampAuto.addEventListener('change', () => {
         campaign.auto = chkCampAuto.checked;
         if (campaign.active && mode === 'play') { autoPlay = autoAllowed(campaign.level); if (autoPlay) resetRun(); }
-        else if (freePlay && mode === 'play') { autoPlay = codeOK && campaign.auto; resetRun(); }
+        else if (freePlay && mode === 'play') { autoPlay = !!campaign.auto; resetRun(); }
       });
       chkCampFast.addEventListener('change', () => { campaign.fast = chkCampFast.checked && codeOK; if (campaign.active && mode === 'play') { autoPlay = autoAllowed(campaign.level); resetRun(); } });
       function seeded(seed, fn) {
@@ -13586,11 +12485,44 @@
     let tx = ahead.x + 0.5, ty = ahead.y + 0.5;
     const want = Math.atan2(ty - R.y, tx - R.x);
     R.h = turnTo(R.h, want, 6.5 * dt);
+    // same habits as auto play: hide in a bush from crowds or a hunt, otherwise creep round a close guard to stun it
+    const up = R.guards.filter(q => !(q.stun > 0));
+    const gapTo = q => Math.hypot(q.x - R.x, q.y - R.y);
+    const crowd = up.filter(q => gapTo(q) < 5).length >= 3 && up.some(q => q.seen && q.lost < 4) && !up.some(q => q.sees);
+    const hunted = up.some(q => q.seen && q.lost < 4 && gapTo(q) < 5);
+    if (!R.hide && !R.done && R.time > 1 && (crowd || (hunted && !up.some(q => q.sees))) && !(R.bushCD > R.time)) {
+      let spot = null, near = 4;
+      for (let i = 0; i < L.grid.length; i++) {
+        if (L.grid[i] !== BG.bush) continue;
+        const x = i % BG.cols, y = (i - x) / BG.cols, d = Math.hypot(x + 0.5 - R.x, y + 0.5 - R.y);
+        if (d < near && !up.some(q => Math.hypot(q.x - x - 0.5, q.y - y - 0.5) < 1.8)) { near = d; spot = { x, y }; }
+      }
+      if (spot) R.hide = { t: R.time, route: pathTo(R, L, spot) };
+      else R.bushCD = R.time + 2;
+    }
+    let stay = false;
+    if (R.hide) {
+      const H = R.hide, age = R.time - H.t;
+      while (H.route.length && Math.hypot(H.route[0].x + 0.5 - R.x, H.route[0].y + 0.5 - R.y) < 0.2) H.route.shift();
+      if (age > 6 || (age > 2 && !crowd && !hunted)) {
+        R.hide = null; R.bushCD = R.time + 15;
+        const planned = planRoute(L, R.gems, R.x, R.y); R.path = planned.path; R.gems = planned.gems; R.k = 0;
+      } else if (H.route.length) R.h = Math.atan2(H.route[0].y + 0.5 - R.y, H.route[0].x + 0.5 - R.x);
+      else stay = true;
+    } else {
+      const q = up.find(o => gapTo(o) < 3 && sees(L, R.x, R.y, o.x, o.y));
+      if (q) {
+        const fx = Math.cos(q.facing), fy = Math.sin(q.facing), px = R.x - q.x, py = R.y - q.y;
+        const front = px * fx + py * fy > 0, side = px * -fy + py * fx >= 0 ? 1 : -1;
+        const gx = front ? q.x - fy * side * 1.4 : q.x - fx * 0.7, gy = front ? q.y + fx * side * 1.4 : q.y - fy * 0.7;
+        if (sees(L, R.x, R.y, gx, gy)) R.h = Math.atan2(gy - R.y, gx - R.x);
+      }
+    }
     // survival: predict every bullet a short way ahead and take the safest move closest to the route
     const risk = (vx, vy) => {
       let d = 0;
       for (const b of R.bullets) {
-        for (let t = 0; t <= 0.45 && t < b.life; t += 0.03) {
+        for (let t = 0; t <= 0.75 && t < b.life; t += 0.03) {
           const bx = b.x + b.vx * t, by = b.y + b.vy * t;
           if (!open(L, bx, by)) break; // the wall stops it
           let qx = R.x + vx * t, qy = R.y + vy * t;
@@ -13598,9 +12530,13 @@
           if (Math.hypot(bx - qx, by - qy) < b.r + 0.45) { d += 1 / (0.1 + t); break; }
         }
       }
+      for (const q of up) { // keep room to dodge from guards that see us; closer than 3 tiles we go for the stun instead
+        const gap = Math.hypot(q.x - R.x - vx * 0.5, q.y - R.y - vy * 0.5);
+        if (q.sees && gap >= 3 && gap < 3.5) d += (3.5 - gap) * 0.6;
+      }
       return d;
     };
-    let mx = Math.cos(R.h) * BG_SPEED, my = Math.sin(R.h) * BG_SPEED, low = risk(mx, my);
+    let mx = stay ? 0 : Math.cos(R.h) * BG_SPEED, my = stay ? 0 : Math.sin(R.h) * BG_SPEED, low = risk(mx, my);
     if (low > 0) {
       for (const off of [0.8, -0.8, 1.57, -1.57, 2.36, -2.36, 3.14, null]) { // null = stop and wait
         const cx = off === null ? 0 : Math.cos(R.h + off) * BG_SPEED, cy = off === null ? 0 : Math.sin(R.h + off) * BG_SPEED;
@@ -13620,7 +12556,7 @@
     // unstick: if it has barely moved for half a second, jump ahead onto the route
     R.sampleT = (R.sampleT || 0) + dt;
     if (R.sampleT > 0.5) {
-      if (R.sx !== undefined && Math.hypot(R.x - R.sx, R.y - R.sy) < 0.15 && !R.done) {
+      if (R.sx !== undefined && Math.hypot(R.x - R.sx, R.y - R.sy) < 0.15 && !R.done && !R.hide) {
         const P = R.path[Math.min(end, Math.floor(R.k) + 4)];
         R.x = P.x + 0.5; R.y = P.y + 0.5; R.h = Math.atan2(P.y + 0.5 - R.y, P.x + 0.5 - R.x);
       }
@@ -13649,13 +12585,20 @@
     if (R.k >= end) R.done += dt;
     R.inBush = BG.bush === L.grid[Math.floor(R.y) * BG.cols + Math.floor(R.x)];
     R.threatD = 1e9; R.threatA = null;
+    let byBush = false;
+    if (Math.hypot(mx, my) < 0.1) {
+      const cx = Math.floor(R.x), cy = Math.floor(R.y);
+      for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++)
+        if (x >= 0 && y >= 0 && x < BG.cols && y < BG.rows && L.grid[y * BG.cols + x] === BG.bush) byBush = true;
+    }
     for (const q of R.guards) {
       q.stun = Math.max(0, (q.stun || 0) - dt);
       if (!R.done && !R.dead && q.stun <= 0 && Math.hypot(R.x - q.x, R.y - q.y) < 1.1) { q.stun = 2.2; q.windingUp = false; R.fx.push({ k: 'ring', x: q.x, y: q.y, t: R.time, color: '#9b7bff' }); }
       if (q.stun > 0) continue; // stunned guards stand still, don't shoot or stab
       const G = q.G, dx = R.x - q.x, dy = R.y - q.y, dist = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
       const off = Math.abs(Math.atan2(Math.sin(ang - q.facing), Math.cos(ang - q.facing)));
-      const see = !R.done && R.time > 1 && dist < (q.sight || 9) && (q.lost < 1 || off < (q.fov || Math.PI / 5.4)) && (!R.inBush || dist < 1.6) && sees(L, q.x, q.y, R.x, R.y);
+      const see = !R.done && R.time > 1 && dist < (q.sight || 9) && (q.lost < 1 || off < (q.fov || Math.PI / 5.4)) && (q.sees || (!R.inBush && !byBush)) && sees(L, q.x, q.y, R.x, R.y);
+      q.sees = see;
       if (see && dist < R.threatD) { R.threatD = dist; R.threatA = ang; } // the thief keeps its face on the nearest spotter
       q.cool -= dt; q.repath -= dt;
       let face = null;
