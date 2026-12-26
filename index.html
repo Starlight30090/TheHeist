@@ -96,6 +96,11 @@
     #toolbar { padding: 6px 8px; border-radius: 14px; background: rgba(16,22,36,.7); border: 1px solid #25304a; backdrop-filter: blur(4px); }
     #toolbar button, #toolbar label { border-radius: 10px !important; }
     body.hud-on #statusBar, body.hud-on #kbHint { display: none; }
+    body:not(.in-editor) #autoTestStats { display: none; }
+    .stGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; width: 100%; }
+    .stGroup { border: 1px solid #2d3b59; border-radius: 6px; padding: 6px 8px; }
+    .stTitle { color: #ffd67a; font-weight: 700; margin-bottom: 2px; }
+    .stRow { display: flex; justify-content: space-between; gap: 8px; }
     /* The top bar is now only the map-editor bar; play controls live in the main menu + pause button */
     #toolbar { display: none !important; }
     body.editing #toolbar { display: flex !important; }
@@ -140,8 +145,13 @@
     #detLabel { font-size: 14px; font-weight: 900; margin-top: 6px; }
     .detBar { height: 8px; border-radius: 4px; background: rgba(255,255,255,.12); margin-top: 6px; overflow: hidden; }
     .detBar i { display: block; height: 100%; border-radius: 4px; width: 0; transition: width .12s; }
-    #btnPause { width: 100%; height: 36px; border-radius: 12px; font-size: 12px; font-weight: 800; letter-spacing: .08em; color: #dfe8ff; pointer-events: auto;
+    #btnHold, #btnPause { width: 100%; height: 36px; border-radius: 12px; font-size: 12px; font-weight: 800; letter-spacing: .08em; color: #dfe8ff; pointer-events: auto;
       background: rgba(8,12,22,.84); border: 1.2px solid rgba(120,150,220,.35); cursor: pointer; transition: background .12s, border-color .12s; }
+    body.editing #btnHold { display: none; }
+    #pauseVeil { position: fixed; inset: 0; z-index: 57; display: none; align-items: center; justify-content: center; background: rgba(5,8,16,.6); color: #fff; font-family: sans-serif; text-align: center; }
+    #pauseCard { width: min(92vw, 340px); padding: 18px 16px 16px; border-radius: 16px; background: #121a2e; border: 1px solid #34405c; box-shadow: 0 12px 32px rgba(0,0,0,.55); }
+    #pauseCard h3 { margin: 0 0 8px; font-size: 22px; font-weight: 800; }
+    #pauseCard button { display: block; width: 100%; margin-top: 8px; padding: 11px 12px; border-radius: 10px; font-weight: 700; font-size: 15px; color: #fff; border: 1px solid rgba(255,255,255,.25); cursor: pointer; }
     #btnPause:hover { background: rgba(44,60,102,.95); border-color: #6b93ff; }
     .hudHint { font-size: 10px; line-height: 1.5; color: rgba(210,222,248,.6); font-weight: 600; padding: 2px 4px; }
     body.touch .hudHint { display: none; }
@@ -322,6 +332,9 @@
         <button id="mmSound" class="mmBtn" type="button">Sound: ON</button>
       </div>
       <button id="mmQuality" class="mmBtn" type="button">Quality: HIGH</button>
+      <label style="display:flex;align-items:center;gap:8px;color:#dfe8ff;font:700 12px sans-serif;padding:4px 2px">Volume
+        <input id="mmVolume" type="range" min="0" max="100" value="100" style="flex:1;min-width:0;accent-color:#ffd426">
+        <span id="mmVolumeNum" style="min-width:34px;text-align:right">100%</span></label>
       <button id="mmLang" class="mmBtn" type="button">Language: English</button>
       <div id="mmHow" class="mmHow">
         <b>Goal:</b> grab every diamond, then reach the green EXIT. Mini-Bosses appear every 5 levels (5–45) and THE DIRECTOR awaits on Level 50 — all lock the exit until defeated.<br>
@@ -403,7 +416,7 @@
       <span>Show guard paths</span>
     </label>
     <button id="btnGenerate" class="px-3 py-1 rounded-md text-xs font-semibold bg-[#255946] border border-[#3da37d] text-[#d9fff0] hover:bg-[#2e6e57] transition">Generate map</button>
-    <button id="btnAutoTest" class="px-3 py-1 rounded-md text-xs font-semibold bg-[#3b3466] border border-[#7265c9] text-[#ece9ff] hover:bg-[#494080] transition">Auto-test maps</button>
+    <button id="btnAutoTest" class="px-3 py-1 rounded-md text-xs font-semibold bg-[#3b3466] border border-[#7265c9] text-[#ece9ff] hover:bg-[#494080] transition">Auto test bot</button>
     <button id="btnExportMap" title="Copy this map to the clipboard" class="px-3 py-1 rounded-md text-xs font-semibold bg-[#1e2e55] border border-[#4a72d8] text-[#dfe8ff] hover:bg-[#27396a] transition">Export map</button>
     <button id="btnImportMap" title="Load a map from the clipboard" class="px-3 py-1 rounded-md text-xs font-semibold bg-[#1e2e55] border border-[#4a72d8] text-[#dfe8ff] hover:bg-[#27396a] transition">Import map</button>
   </div>
@@ -443,6 +456,7 @@
     </aside>
     <aside id="hudRight" class="hudCol">
       <button id="btnPause" type="button" title="Menu (Esc)" aria-label="Menu">&#9776; MENU</button>
+      <button id="btnHold" type="button" title="Pause (P)" aria-label="Pause">&#10074;&#10074; PAUSE</button>
       <div id="hudDetect" class="hudCard">
         <div class="detTop"><span>DETECTION</span><span id="detTime">0:00</span></div>
         <div id="detLabel">HIDDEN</div>
@@ -454,16 +468,31 @@
 
   <!-- Live Auto-Test Stats Panel -->
   <div id="autoTestStats" class="hidden mt-2.5 w-full max-w-4xl px-3 py-2 rounded-lg bg-[#141b29] border border-[#2d3b59] text-xs text-[#cfe0ff] flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-    <span><span class="stLab" data-bi="Runs / Số lượt">Runs</span>: <strong id="stRuns">0/&infin;</strong></span>
-    <span><span class="stLab" data-bi="Win Rate / Tỷ lệ thắng">Win Rate</span>: <strong id="stWinRate">0.0%</strong></span>
-    <span><span class="stLab" data-bi="W/L/T / Thắng/Thua/Hết giờ">W/L/T</span>: <strong id="stWLT">0/0/0</strong></span>
-    <span><span class="stLab" data-bi="Avg Time / Thời gian TB">Avg Time</span>: <strong id="stAvgTime">0.0s</strong></span>
-    <span><span class="stLab" data-bi="Best Win / Thắng nhanh nhất">Best Win</span>: <strong id="stBestTime">-</strong></span>
-    <span><span class="stLab" data-bi="Diamonds / Kim cương">Diamonds</span>: <strong id="stDiamonds">0</strong></span>
-    <span><span class="stLab" data-bi="Stuns / Lần choáng">Stuns</span>: <strong id="stStuns">0</strong></span>
-    <span><span class="stLab" data-bi="Gadgets / Dụng cụ">Gadgets</span>: <strong id="stGadgets">0</strong></span>
-    <span><span class="stLab" data-bi="Death causes / Nguyên nhân chết">Death causes</span>: <strong id="stDeaths">-</strong></span>
-    <span><span class="stLab" data-bi="Death zones / Vùng chết">Death zones</span>: <strong id="stSpots">-</strong></span>
+    <div class="stGrid">
+      <div class="stGroup"><div class="stTitle stLab" data-bi="Results / Kết quả">Results</div><div class="stRow"><span class="stLab" data-bi="Runs / Số lượt">Runs</span><strong id="stRuns">0/&infin;</strong></div><div class="stRow"><span class="stLab" data-bi="Win Rate / Tỷ lệ thắng">Win Rate</span><strong id="stWinRate">0.0%</strong></div><div class="stRow"><span class="stLab" data-bi="W/L/T / Thắng/Thua/Hết giờ">W/L/T</span><strong id="stWLT">0/0/0</strong></div><div class="stRow"><span class="stLab" data-bi="Avg Time / Thời gian TB">Avg Time</span><strong id="stAvgTime">0.0s</strong></div><div class="stRow"><span class="stLab" data-bi="Best Win / Thắng nhanh nhất">Best Win</span><strong id="stBestTime">-</strong></div></div>
+      <div class="stGroup"><div class="stTitle stLab" data-bi="Activity / Hoạt động">Activity</div><div class="stRow"><span class="stLab" data-bi="Diamonds / Kim cương">Diamonds</span><strong id="stDiamonds">0</strong></div><div class="stRow"><span class="stLab" data-bi="Stuns / Lần choáng">Stuns</span><strong id="stStuns">0</strong></div><div class="stRow"><span class="stLab" data-bi="Gadgets / Dụng cụ">Gadgets</span><strong id="stGadgets">0</strong></div></div>
+      <div class="stGroup"><div class="stTitle stLab" data-bi="Timing / Thời gian">Timing</div><div class="stRow"><span class="stLab" data-bi="Median win / Thắng (trung vị)">Median win</span><strong id="stMedWin">-</strong></div><div class="stRow"><span class="stLab" data-bi="Slowest win / Thắng chậm nhất">Slowest win</span><strong id="stSlowWin">-</strong></div><div class="stRow"><span class="stLab" data-bi="Avg time to death / TB lúc chết">Avg time to death</span><strong id="stAvgDeath">-</strong></div></div>
+      <div class="stGroup"><div class="stTitle stLab" data-bi="Streaks / Chuỗi">Streaks</div><div class="stRow"><span class="stLab" data-bi="Current / Hiện tại">Current</span><strong id="stStreak">0</strong></div><div class="stRow"><span class="stLab" data-bi="Best win streak / Chuỗi thắng dài nhất">Best win streak</span><strong id="stBestStreak">0W</strong></div><div class="stRow"><span class="stLab" data-bi="Win rate, last 100 / Tỷ lệ thắng 100 lượt cuối">Win rate, last 100</span><strong id="stRecent">-</strong></div></div>
+      <div class="stGroup"><div class="stTitle stLab" data-bi="Per run / Mỗi lượt">Per run</div><div class="stRow"><span class="stLab" data-bi="Diamonds/run / Kim cương/lượt">Diamonds/run</span><strong id="stDiaRun">0.00</strong></div><div class="stRow"><span class="stLab" data-bi="Stuns/run / Choáng/lượt">Stuns/run</span><strong id="stStunRun">0.00</strong></div><div class="stRow"><span class="stLab" data-bi="Gadgets/run / Dụng cụ/lượt">Gadgets/run</span><strong id="stGadRun">0.00</strong></div><div class="stRow"><span class="stLab" data-bi="Diamonds/win / Kim cương/thắng">Diamonds/win</span><strong id="stDiaWin">0.0</strong></div></div>
+      <div class="stGroup"><div class="stTitle stLab" data-bi="Killer distance / Khoảng cách tới kẻ giết">Killer distance</div><div id="stKillDist">-</div></div>
+      <div class="stGroup"><div class="stTitle stLab" data-bi="Killer state / Trạng thái kẻ giết">Killer state</div><div id="stKillState">-</div></div>
+      <div class="stGroup"><div class="stTitle stLab" data-bi="Guards watching / Lính đang thấy">Guards watching</div><div id="stSeenAt">-</div></div>
+      <div class="stGroup"><div class="stTitle stLab" data-bi="Spotted or ambushed / Bị thấy hay bị đánh lén">Spotted or ambushed</div><div id="stSeenEarly">-</div></div>
+      <div class="stGroup"><div class="stTitle stLab" data-bi="Moving or still / Di chuyển hay đứng yên">Moving or still</div><div id="stMove">-</div></div>
+      <div class="stGroup"><div class="stTitle stLab" data-bi="Death phase / Giai đoạn chết">Death phase</div><div id="stPhase">-</div></div>
+      <div class="stGroup"><div class="stTitle stLab" data-bi="Chase to death / Đuổi tới lúc chết">Chase to death</div><div class="stRow"><span class="stLab" data-bi="Chased before death / Bị đuổi trước khi chết">Chased before death</span><strong id="stChase">-</strong></div></div>
+      <div class="stGroup"><div class="stTitle stLab" data-bi="Win rate by map style / Tỷ lệ thắng theo kiểu map">Win rate by map style</div><div id="stByStyle">-</div></div>
+      <div class="stGroup"><div class="stTitle stLab" data-bi="Win rate by environment / Tỷ lệ thắng theo môi trường">Win rate by environment</div><div id="stByEnv">-</div></div>
+      <div class="stGroup"><div class="stTitle stLab" data-bi="Death rate by guard type that saw you / Tỷ lệ chết theo loại lính đã thấy bạn">Death rate by guard type that saw you</div><div id="stByType">-</div></div>
+      <div class="stGroup"><div class="stTitle stLab" data-bi="Win rate by guard count / Tỷ lệ thắng theo số lính">Win rate by guard count</div><div id="stByCount">-</div></div>
+      <div class="stGroup"><div class="stTitle stLab" data-bi="Ambush share by killer / Tỷ lệ đánh lén theo kẻ giết">Ambush share by killer</div><div id="stAmbush">-</div></div>
+      <div class="stGroup"><div class="stTitle stLab" data-bi="Killed by / Bị giết bởi">Killed by</div><div id="stKillers">-</div></div>
+      <div class="stGroup"><div class="stTitle stLab" data-bi="Death causes / Nguyên nhân chết">Death causes</div><div id="stDeaths">-</div></div>
+      <div class="stGroup"><div class="stTitle stLab" data-bi="Terrain / Địa hình">Terrain</div><div id="stTerrain">-</div></div>
+      <div class="stGroup"><div class="stTitle stLab" data-bi="Guards nearby / Lính gần đó">Guards nearby</div><div id="stNear">-</div></div>
+      <div class="stGroup"><div class="stTitle stLab" data-bi="Bot was doing / Bot đang làm">Bot was doing</div><div id="stDoing">-</div></div>
+      <div class="stGroup"><div class="stTitle stLab" data-bi="Other / Khác">Other</div><div id="stOther">-</div></div>
+    </div>
     <button type="button" id="stCopy" data-bi="Copy stats / Sao chép" class="stLab px-2 py-1 rounded-md text-xs bg-[#1e2638] border border-[#34405c]">Copy stats</button>
   </div>
 
@@ -591,7 +620,7 @@
 
       // 9 Campaign Mini-Bosses (every 5 levels: 5, 10, 15, 20, 25, 30, 35, 40, 45), each based on a standard enemy type
       GUARD_KINDS.mb_guard    = { color: '#1ad6c8', letter: 'W', speed: 0.95, stun: 0.5, sight: 11, fov: FOV * 1.25,     boss: true, hp: 2, rageHp: 1, title: 'THE WARDEN',       radius: 0.52, minionKind: null,       baseKind: 'guard' };
-      GUARD_KINDS.mb_elite    = { color: '#ff9f1a', letter: 'E', speed: 0.75, stun: 0.4, sight: 11.5, fov: FOV * 1.1,    boss: true, hp: 2, rageHp: 1, title: 'STRIKER PRIME',    radius: 0.52, minionKind: 'elite',    baseKind: 'elite', notice: 0.5, aim: 0.5 };
+      GUARD_KINDS.mb_elite    = { color: '#ff9f1a', letter: 'E', speed: 1.15, stun: 0.4, sight: 11.5, fov: FOV * 1.1,    boss: true, hp: 2, rageHp: 1, title: 'STRIKER PRIME',    radius: 0.52, minionKind: 'elite',    baseKind: 'elite', notice: 0.5, aim: 0.5 };
       GUARD_KINDS.mb_burst    = { color: '#ff6bb5', letter: 'U', speed: 1.0,  stun: 0.5, sight: 9.2, fov: FOV * 1.15,    boss: true, hp: 2, rageHp: 1, title: 'VOLLEY MASTER',    radius: 0.54, minionKind: 'burst',    baseKind: 'burst' };
       GUARD_KINDS.mb_shotgun  = { color: '#ffe14d', letter: 'S', speed: 0.92, stun: 0.45, sight: 8.8, fov: FOV * 1.25,   boss: true, hp: 3, rageHp: 1, title: 'BREACHER KING',    radius: 0.56, minionKind: 'shotgun',  baseKind: 'shotgun' };
       GUARD_KINDS.mb_ricochet = { color: '#4cd964', letter: 'R', speed: 0.95, stun: 0.45, sight: 15, fov: Math.PI / 8,   boss: true, hp: 3, rageHp: 1, title: 'PRISM PHANTOM',    radius: 0.55, minionKind: 'ricochet', baseKind: 'ricochet' };
@@ -621,7 +650,7 @@
       const BOSS_CHARGE_COOLDOWN = 3.5;
       const BOSS_DASH_SPEED = 7;       // tiles/second during the charge dash
       const BOSS_DASH_TIME = 0.8;
-      const MELEE_RECOVER = 0.7;    // pause after a slash
+      const MELEE_RECOVER = 2.5;    // long pause after a slash; stunnable from any side
       const STRIKE_COOLDOWN = 0.65;
 
       // Boss 1 (Juggernaut) burst fire settings: 3 consecutive shots
@@ -662,8 +691,30 @@
       // =========================================================================
       let soundEnabled = true;
       let menuOpen = true; // main menu pauses the game
+      let paused = false;
+      const pauseVeil = document.createElement('div'); pauseVeil.id = 'pauseVeil'; pauseVeil.innerHTML = '<div id="pauseCard"><h3></h3><button data-go="" style="background:#2e8f68"></button><button data-go="endRetry" style="background:#3b6ef5"></button><button data-go="endMenu" style="background:#1e2638;border-color:#34405c"></button><button data-go="endSelect" style="background:#3a2f12;border-color:#c9972a;color:#ffe3a0"></button></div>'; document.body.appendChild(pauseVeil);
+      function setPaused(on) {
+        if (on !== paused) [on ? 660 : 440, on ? 440 : 660].forEach((f, n) => playTone({ freq: f, duration: 0.09, type: 'triangle', gain: 0.07, delay: n * 0.08 }));
+        paused = on; pauseVeil.style.display = on ? 'flex' : 'none';
+        if (!on) return;
+        pauseVeil.querySelector('h3').textContent = lang === 'vi' ? 'T\u1EA1m d\u1EEBng' : 'Paused';
+        for (const b of pauseVeil.querySelectorAll('button')) b.textContent = b.dataset.go ? document.getElementById(b.dataset.go).textContent : (lang === 'vi' ? 'Ti\u1EBFp t\u1EE5c \u25B6' : 'Resume \u25B6');
+      }
+      pauseVeil.addEventListener('click', e => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        setPaused(false);
+        if (b.dataset.go) document.getElementById(b.dataset.go).click(); // same actions as the end screen
+      });
+      document.getElementById('btnHold').addEventListener('click', e => { e.currentTarget.blur(); setPaused(true); });
+      window.addEventListener('keydown', e => {
+        const k = e.key.toLowerCase();
+        if (paused) { e.stopImmediatePropagation(); if (k === 'p' || k === 'escape') setPaused(false); }
+        else if (k === 'p' && !menuOpen && mode === 'play' && e.target.tagName !== 'INPUT') setPaused(true);
+      }, true);
       let audioCtx = null;
       let masterBus = null;
+      let volume = 1; try { const v = parseFloat(localStorage.getItem('sh_volume')); if (v >= 0 && v <= 1) volume = v; } catch (e) {}
 
       let grid = new Uint8Array(COLS * ROWS);
       // Guard Spacer layer: 1 = spacer on this tile. Separate from `grid` so it never blocks anyone and can sit on a guard spawn.
@@ -830,7 +881,7 @@
         'Mobile controls: ON': '\u0110i\u1EC1u khi\u1EC3n c\u1EA3m \u1EE9ng: B\u1EACT', 'Mobile controls: OFF': '\u0110i\u1EC1u khi\u1EC3n c\u1EA3m \u1EE9ng: T\u1EAET',
         'Mission': 'Nhi\u1EC7m v\u1EE5', 'Level': 'M\u00E0n', 'Missions': 'Nhi\u1EC7m v\u1EE5',
         // toolbar / editor
-        'Play': 'Ch\u01A1i', 'Edit map': 'S\u1EEDa b\u1EA3n \u0111\u1ED3', 'clear Lv': 'qua m\u00E0n', 'Reset to default map': '\u0110\u1EB7t l\u1EA1i b\u1EA3n \u0111\u1ED3 m\u1EB7c \u0111\u1ECBnh',
+        'Map options': 'Tùy chọn bản đồ', 'Auto test bot': 'Bot tự kiểm tra', 'Export map': 'Xuất bản đồ', 'Import map': 'Nhập bản đồ', 'Copy this map to the clipboard': 'Sao chép bản đồ này vào bộ nhớ tạm', 'Load a map from the clipboard': 'Tải bản đồ từ bộ nhớ tạm', 'Play': 'Ch\u01A1i', 'Edit map': 'S\u1EEDa b\u1EA3n \u0111\u1ED3', 'clear Lv': 'qua m\u00E0n', 'Reset to default map': '\u0110\u1EB7t l\u1EA1i b\u1EA3n \u0111\u1ED3 m\u1EB7c \u0111\u1ECBnh',
         'Auto play (smart)': 'T\u1EF1 \u0111\u1ED9ng ch\u01A1i (th\u00F4ng minh)', 'Show guess map': 'Hi\u1EC7n b\u1EA3n \u0111\u1ED3 d\u1EF1 \u0111o\u00E1n', 'Campaign': 'Chi\u1EBFn d\u1ECBch',
         '\u2715 Close': '\u2715 \u0110\u00F3ng', 'Next level (N)': 'M\u00E0n k\u1EBF ti\u1EBFp (N)', 'Auto play': 'T\u1EF1 \u0111\u1ED9ng ch\u01A1i',
         'Unlock all': 'M\u1EDF kh\u00F3a t\u1EA5t c\u1EA3', 'Reset progress': 'X\u00F3a ti\u1EBFn tr\u00ECnh',
@@ -912,9 +963,9 @@
         [/^Backstab! (.+) (\d+)\/(\d+) HP left - it called in (\d+) mini (?:copy|copies)! Each dies to one stab\.$/, m => `\u0110\u00E2m l\u00E9n! ${T(m[1])} c\u00F2n ${m[2]}/${m[3]} HP - n\u00F3 tri\u1EC7u h\u1ED3i ${m[4]} b\u1EA3n sao nh\u1ECF! M\u1ED7i con ch\u1EBFt sau m\u1ED9t nh\u00E1t \u0111\u00E2m.`],
         [/^Backstab! (.+) (\d+)\/(\d+) HP left - armor is up, wait for it to drop\.$/, m => `\u0110\u00E2m l\u00E9n! ${T(m[1])} c\u00F2n ${m[2]}/${m[3]} HP - gi\u00E1p \u0111ang b\u1EADt, h\u00E3y ch\u1EDD n\u00F3 h\u1EA1 xu\u1ED1ng.`],
         [/^(.+) DEFEATED!( EXIT unlocked!| Collect the remaining diamonds\.)?$/, m => `${T(m[1])} \u0110\u00C3 B\u1ECA H\u1EA0!` + (m[2] === ' EXIT unlocked!' ? ' L\u1ED1i tho\u00E1t \u0111\u00E3 m\u1EDF!' : (m[2] ? ' H\u00E3y nh\u1EB7t n\u1ED1t s\u1ED1 kim c\u01B0\u01A1ng c\u00F2n l\u1EA1i.' : ''))],
-        [/^Auto-test complete \((\d+) maps\): (\S+)% win \((\d+)W\/(\d+)L\/(\d+)T\), avg (\S+)s\.$/, m => `T\u1EF1 ki\u1EC3m tra xong (${m[1]} b\u1EA3n \u0111\u1ED3): th\u1EAFng ${m[2]}% (${m[3]}T/${m[4]}B/${m[5]}H), trung b\u00ECnh ${m[6]}s.`],
-        [/^Auto-test (\d+)\/(\S+) \((\d+)W (\d+)L (\d+)T\) \u2014 running next map\.\.\.$/, m => `T\u1EF1 ki\u1EC3m tra ${m[1]}/${m[2]} (${m[3]}T ${m[4]}B ${m[5]}H) \u2014 \u0111ang ch\u1EA1y b\u1EA3n \u0111\u1ED3 ti\u1EBFp theo...`],
-        [/^Auto-test (\d+)\/\u221E \u2014 infinite batch simulation running\.\.\.$/, m => `T\u1EF1 ki\u1EC3m tra ${m[1]}/\u221E \u2014 \u0111ang m\u00F4 ph\u1ECFng h\u00E0ng lo\u1EA1t kh\u00F4ng gi\u1EDBi h\u1EA1n...`],
+        [/^Auto test bot complete \((\d+) maps\): (\S+)% win \((\d+)W\/(\d+)L\/(\d+)T\), avg (\S+)s\.$/, m => `T\u1EF1 ki\u1EC3m tra xong (${m[1]} b\u1EA3n \u0111\u1ED3): th\u1EAFng ${m[2]}% (${m[3]}T/${m[4]}B/${m[5]}H), trung b\u00ECnh ${m[6]}s.`],
+        [/^Auto test bot (\d+)\/(\S+) \((\d+)W (\d+)L (\d+)T\) \u2014 running next map\.\.\.$/, m => `T\u1EF1 ki\u1EC3m tra ${m[1]}/${m[2]} (${m[3]}T ${m[4]}B ${m[5]}H) \u2014 \u0111ang ch\u1EA1y b\u1EA3n \u0111\u1ED3 ti\u1EBFp theo...`],
+        [/^Auto test bot (\d+)\/\u221E \u2014 infinite batch simulation running\.\.\.$/, m => `T\u1EF1 ki\u1EC3m tra ${m[1]}/\u221E \u2014 \u0111ang m\u00F4 ph\u1ECFng h\u00E0ng lo\u1EA1t kh\u00F4ng gi\u1EDBi h\u1EA1n...`],
         [/^All diamonds collected \((\d+)\/(\d+)\)! Head to the EXIT\.$/, m => `\u0110\u00E3 nh\u1EB7t h\u1EBFt kim c\u01B0\u01A1ng (${m[1]}/${m[2]})! H\u00E3y t\u1EDBi L\u1ED0I THO\u00C1T.`],
         [/^Escaped! Diamonds: (\d+)\/(\d+)\. Press R to restart\.$/, m => `Tho\u00E1t r\u1ED3i! Kim c\u01B0\u01A1ng: ${m[1]}/${m[2]}. Nh\u1EA5n R \u0111\u1EC3 ch\u01A1i l\u1EA1i.`],
         [/^Escaped! Diamonds: (\d+)\/(\d+)\. Press N for a new random map\.$/, m => `Tho\u00E1t r\u1ED3i! Kim c\u01B0\u01A1ng: ${m[1]}/${m[2]}. Nh\u1EA5n N \u0111\u1EC3 \u0111\u1ED5i b\u1EA3n \u0111\u1ED3 ng\u1EABu nhi\u00EAn m\u1EDBi.`],
@@ -1007,7 +1058,7 @@
             if (!Ctx) return null;
             audioCtx = new Ctx();
             masterBus = audioCtx.createGain();
-            masterBus.gain.value = 1.6;
+            masterBus.gain.value = 1.6 * volume;
             const comp = audioCtx.createDynamicsCompressor();
             comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 5;
             masterBus.connect(comp); comp.connect(audioCtx.destination);
@@ -1305,8 +1356,18 @@
           playTone({ freq: root * (bp === 2 ? 2 : 1), duration: step * (bp === 2 ? 1.1 : 1.8), type: 'sine', gain: alert ? 0.1 : 0.075, delay: d });
           playTone({ freq: root * 2 * (bp === 2 ? 2 : 1), duration: 0.07, type: 'triangle', gain: 0.025, delay: d, lp: 1400 });
         }
+        // every second 4-bar phrase is a variation: the lead answers half a bar later, over plucks
+        const partB = !alert && !boss && Math.floor(i / MISSION_LEN) % 2 === 1;
+        if (partB && k % 2 === 0) playTone({ freq: root * [4, 6, 8, 6][(k / 2) % 4], duration: step * 1.3, type: 'triangle', gain: 0.018, delay: d, lp: 2200 });
+        // soft hi-hat so the calm theme keeps moving
+        if (!alert && k % 4 === 2) playNoiseBurst(0.03, 0.016, 2600, d, 'bandpass');
+        // night ambience: a cricket chirp now and then, and a slow breeze
+        if (!alert && !boss) {
+          if (i % 40 === 11) for (let n = 0; n < 3; n++) playTone({ freq: 4300, duration: 0.03, type: 'sine', gain: 0.012, delay: d + n * 0.06, pan: Math.random() * 1.6 - 0.8 });
+          if (i % 64 === 32) playNoiseBurst(1.8, 0.012, 350, d, 'lowpass', 700);
+        }
         // lead motif
-        const m = MISSION_LEAD[i % MISSION_LEN];
+        const m = MISSION_LEAD[(i + (partB ? 8 : 0)) % MISSION_LEN];
         if (m) {
           playTone({ freq: m * ps, duration: step * 2.2, type: alert ? 'sawtooth' : 'triangle', gain: alert ? 0.036 : 0.028, delay: d, lp: alert ? 3200 : 2000, attack: 0.01 });
           if (boss) playTone({ freq: m * ps * 2, duration: step * 1.4, type: 'square', gain: 0.011, delay: d, lp: 3000 });
@@ -1463,7 +1524,7 @@
         const n = (ALERT_RIFFS[theme] || ALERT_RIFFS.mission)[k];
         if (n !== '.') playTone({ freq: key * 4 * Math.pow(2, parseInt(n, 36) / 12), duration: step * 0.9, type: 'square', gain: 0.022, lp: 3500, delay: d });
         if (k % 2 === 0) playTone({ freq: key, duration: step, type: 'sawtooth', gain: 0.035, lp: 700, delay: d });
-        if (k % 4 === 2) playTone({ freq: 5000, duration: 0.04, type: 'square', gain: 0.014, delay: d });
+        if (k % 4 === 2) playNoiseBurst(0.04, 0.022, 2800, d, 'bandpass');
       }
 
       // Miniboss themes. step: tempo, key: bass Hz, prog: semitones per bar, mel: two phrases (base36 semitones), drums: k kick, s snare, h hat
@@ -1485,7 +1546,7 @@
           const hit = T.drums[k];
           if (hit === 'k') playTone({ freq: 140, endFreq: 40, duration: 0.14, type: 'sine', gain: 0.13, delay: d });
           if (hit === 's') playTone({ freq: 240, endFreq: 110, duration: 0.09, type: 'square', gain: 0.04, lp: 2500, delay: d });
-          if (hit === 'h') playTone({ freq: 6000, duration: 0.03, type: 'square', gain: 0.012, delay: d });
+          if (hit === 'h') playNoiseBurst(0.035, 0.02, 2600, d, 'bandpass');
           const n = T.mel[bar % 2][k];
           if (n !== '.') {
             const f = root * 4 * Math.pow(2, parseInt(n, 36) / 12);
@@ -1493,7 +1554,7 @@
             if (rage) playTone({ freq: f * 2, duration: step, type: 'square', gain: 0.012, lp: 4000, delay: d });
           }
           if (k === 0) for (const m of _chordMin) playTone({ freq: root * 2 * m, duration: step * 14, type: 'triangle', gain: 0.018, attack: 0.08, delay: d });
-          if (rage && k % 2) playTone({ freq: 7000, duration: 0.025, type: 'square', gain: 0.01, delay: d });
+          if (rage && k % 2) playNoiseBurst(0.03, 0.016, 3200, d, 'bandpass');
         };
       }
       for (const [kind, T] of Object.entries(MB_THEMES)) { BOSS_STEP[kind] = T.step; BOSS_BEAT[kind] = miniBeat(T); }
@@ -1516,7 +1577,8 @@
         const step = 0.43; // ~70 bpm, eighth notes
         const now = c.currentTime;
         if (edNext < now) edNext = now + 0.05;
-        while (edNext < now + 0.4) {
+        const ahead = document.hidden ? 1.5 : 0.4; // background tabs run timers only about once a second, so queue further ahead
+        while (edNext < now + ahead) {
           const d = edNext - now;
           const i = edStep % 64;
           const ch = ED_CHORDS[i >> 3];
@@ -1534,7 +1596,7 @@
           // muffled kick, dusty snare and swung hats
           if (k === 0 || k === 5) playTone({ freq: 105, endFreq: 42, duration: 0.18, type: 'sine', gain: k === 0 ? 0.06 : 0.035, delay: d });
           if (k === 4) playNoiseBurst(0.14, 0.03, 1500, d, 'bandpass');
-          if (k & 1) playNoiseBurst(0.03, 0.01, 7500, d + step * 0.13, 'highpass');
+          if (k & 1) playNoiseBurst(0.03, 0.014, 2600, d + step * 0.13, 'bandpass');
           // wandering melody, sparse so it stays relaxed
           if ((k & 1) === 0 && Math.random() < (k === 0 ? 0.55 : 0.38)) {
             edMel = Math.max(0, Math.min(ED_SCALE.length - 1, edMel + [-2, -1, -1, 0, 1, 1, 2][Math.floor(Math.random() * 7)]));
@@ -1549,27 +1611,87 @@
         }
       }
 
+      let bgmNext = 0; // was never declared
+
+      // Extra themes (semitones over the bass note, one char per 16th, '.' = rest). All kept low-pitched.
+      const EXTRA_CALM = [
+        { key: 55.00, prog: [0, -4, -2, -5], bass: 'x.....x...x.....', mel: '0...3...7...5.3.', wave: 'triangle' },     // night walk
+        { key: 65.41, prog: [0, 3, -2, 1], bass: 'x..x....x..x....', mel: '..7..a..c..a..7.', wave: 'sine' }          // tiptoe
+      ];
+      const EXTRA_CHASE = [
+        { key: 73.42, prog: [0, 0, 1, -2], bass: 'x.xxx.xxx.xxx.xx', mel: '0.0.3.0.6.0.5.3.', wave: 'sawtooth' },   // pursuit
+        { key: 61.74, prog: [0, -1, -3, -1], bass: 'xx.xx.xx.x.xx.x.', mel: 'c..b..7..c..e.b.', wave: 'square' }    // lockdown
+      ];
+      // Searching: an 8-bar suspense loop (walking bass, two answering melodies, chords, ticking, rising tail)
+      const SEARCH_PROG = [0, 0, 1, 1, -4, -4, -2, -1]; // semitones over A#1, one per bar
+      const SEARCH_BASS = ['0..0..3...0...1.', '0..0..5...3..1..'];
+      const SEARCH_MEL = ['6.....5...1.....', '..3..5..6...a...', '8.....6...5..3..', '1...3...5.6.....'];
+      function searchBeat(i, d, step) {
+        const k = i % 16, bar = Math.floor(i / 16) % 8, root = 58.27 * Math.pow(2, SEARCH_PROG[bar] / 12);
+        const hz = (ch, mult) => root * mult * Math.pow(2, parseInt(ch, 36) / 12);
+        const b = SEARCH_BASS[bar % 2][k], m = SEARCH_MEL[bar % 4][k];
+        if (b !== '.') playTone({ freq: hz(b, 1), duration: step * 1.8, type: 'sine', gain: 0.09, delay: d });
+        if (m !== '.') {
+          playTone({ freq: hz(m, 4), duration: step * 3, type: 'triangle', gain: 0.035, lp: 1600, delay: d, attack: 0.02 });
+          playTone({ freq: hz(m, 4), duration: step * 2, type: 'sine', gain: 0.012, delay: d + step * 3 }); // echo
+        }
+        if (k === 0) [0, 3, 6].forEach(n => playTone({ freq: root * 2 * Math.pow(2, n / 12), duration: step * 15, type: 'sine', gain: 0.012, lp: 900, delay: d, attack: 0.4 })); // uneasy chord
+        if (bar >= 4 && k % 4 === 2) playTone({ freq: root * 4, duration: step * 0.7, type: 'sawtooth', gain: 0.012, lp: 900, delay: d }); // second half: pulse joins
+        if (k === 0 || k === 3 || (bar >= 4 && k === 10)) playTone({ freq: 110, endFreq: 40, duration: 0.14, type: 'sine', gain: k === 3 ? 0.07 : 0.11, delay: d });
+        if (k % 2 === 0) playNoiseBurst(0.02, k % 4 ? 0.012 : 0.022, 900, d, 'bandpass'); // tick-tock
+        if (k === 8) playNoiseBurst(0.07, 0.035, 1300, d, 'bandpass');
+        if (bar === 7 && k >= 8) playTone({ freq: hz((k - 8).toString(36), 2), duration: step, type: 'triangle', gain: 0.01 + (k - 8) * 0.003, lp: 1400, delay: d }); // climb back to the top
+      }
+      function themeBeat(T, i, d, step, drive) { // drive: 0 calm, 2 chase
+        const k = i % 16, root = T.key * Math.pow(2, T.prog[Math.floor(i / 16) % 4] / 12), n = T.mel[k];
+        if (T.bass[k] === 'x') playTone({ freq: root, duration: step * 1.6, type: 'sine', gain: drive === 2 ? 0.11 : 0.075, delay: d });
+        if (n !== '.') playTone({ freq: root * 4 * Math.pow(2, parseInt(n, 36) / 12), duration: step * 2, type: T.wave, gain: T.wave === 'sine' || T.wave === 'triangle' ? 0.035 : 0.018, lp: 1800, delay: d });
+        if (k === 0 || (drive && k === 8) || (drive === 2 && k % 4 === 0)) playTone({ freq: 140, endFreq: 40, duration: 0.14, type: 'sine', gain: drive ? 0.13 : 0.07, delay: d });
+        if (drive === 2 && (k === 4 || k === 12)) playNoiseBurst(0.1, 0.06, 1700, d);
+      }
+      let chaseCount = 0, wasHunted = false;
+
+      // ALERTED only while a guard sees him (or lost him under 1.5 s ago); after that the hunt reads as SEARCHING
+      function isSpotted() {
+        const since = simTime - lastSeenTime;
+        return guards.some(g => !g.dead && g.sees) || (since >= 0 && since < 1.5 && guards.some(g => !g.dead && g.state === 'chase'));
+      }
+
       function tickMissionMusic() {
         if (!soundEnabled) return;
         const c = ensureAudio();
         if (c && c.state === 'running' && !bench.active && (menuOpen || campModalOpen())) { bgmNext = 0; tickMenuMusic(c); return; } // main menu + level select share the menu theme
         menuNext = 0; menuStep = 0;
-        // level editor (not while auto-testing a run): chill background music
-        if (c && c.state === 'running' && !bench.active && mode === 'edit' && !simOn() && !document.hidden) { bgmNext = 0; tickEditorMusic(c); return; }
+        // level editor, including while an auto run is playing: chill background music
+        if (c && c.state === 'running' && mode === 'edit') { bgmNext = 0; tickEditorMusic(c); return; }
         edNext = 0;
-        if (!c || c.state !== 'running' || bench.active || !simOn() || gameState !== 'playing') { bgmNext = 0; return; }
+        if (!c || c.state !== 'running' || bench.active || !simOn() || paused || gameState !== 'playing') { bgmNext = 0; return; }
         const alert = alertTimer > 0 || guards.some(g => !g.dead && g.state === 'chase');
         const boss = guards.some(g => g.boss && !g.dead);
         const bossG = guards.find(g => !g.dead && g.boss && BOSS_BEAT[g.kind]) || guards.find(g => !g.dead && g.miniBoss && BOSS_BEAT[g.kind]);
         const theme = bossG ? bossG.kind : null;
         if (theme !== bgmTheme) { bgmTheme = theme; bgmStep = 0; bgmNext = 0; }
         const rageOn = !!(bossG && bossG.boss && bossG.hp <= bossG.rageHp);
-        const step = theme ? BOSS_STEP[theme] * (rageOn ? 0.92 : 1) : (alert ? 0.185 : 0.21) * (boss ? 0.95 : 1);
+        // follows the DETECTION meter: HIDDEN (calm), SUSPICIOUS (heartbeat), SEARCHING, ALERTED (chase)
+        const chasing = isSpotted();
+        const noticing = !chasing && guards.some(g => !g.dead && (g.noticeTimer || 0) > 0 && g.state !== 'chase');
+        if (chasing && !wasHunted) chaseCount++; // each new chase gets the next chase theme
+        if (chasing) wasHunted = true; else if (!alert) wasHunted = false;
+        const chaseT = chaseCount % 3; // 0 = the original alert theme
+        const step = theme ? BOSS_STEP[theme] * (rageOn ? 0.92 : 1) : (chasing ? (alertTimer > ALERT_TIME * 0.5 ? 0.17 : 0.185) : alert ? 0.23 : 0.21) * (boss ? 0.95 : 1);
         const now = c.currentTime;
         if (bgmNext < now) bgmNext = now + 0.05;
         while (bgmNext < now + 0.3) {
           if (theme) BOSS_BEAT[theme](bgmStep % 64, bgmNext - now, alert, rageOn, step);
-          else scheduleBeat(bgmStep % MISSION_LEN, bgmNext - now, alert, boss, step);
+          else {
+            const d = bgmNext - now, calmT = Math.floor(bgmStep / 64) % 3; // calm theme changes every 4 bars, about 13 s
+            if (chasing) { if (chaseT) themeBeat(EXTRA_CHASE[chaseT - 1], bgmStep, d, step, 2); else scheduleBeat(bgmStep, d, true, boss, step); }
+            else if (alert) searchBeat(bgmStep, d, step);
+            else {
+              if (calmT) themeBeat(EXTRA_CALM[calmT - 1], bgmStep, d, step, 0); else scheduleBeat(bgmStep, d, false, boss, step);
+              if (noticing && bgmStep % 8 < 2) playTone({ freq: 90, endFreq: 45, duration: 0.12, type: 'sine', gain: 0.14, delay: d }); // heartbeat
+            }
+          }
           if (alert && theme && theme !== 'boss3') alertBeat(theme, bgmStep % 64, bgmNext - now, step);
           bgmNext += step;
           bgmStep++;
@@ -3160,6 +3282,7 @@
 
       function generateSmartMap(opts = {}) {
         const m = HeistGen.generate({ cols: opts.cols || 40, rows: opts.rows || 26, seed: 'heist-' + Math.random(), style: opts.style || 'random', env: opts.env || 'random' });
+        curMapStyle = m.styleName; curMapEnv = m.envName;
         setWorld(m.cols, m.rows);
         const code = { [HeistGen.TILE.WALL]: WALL, [HeistGen.TILE.FLOOR]: FLOOR, [HeistGen.TILE.GLASS]: GLASS, [HeistGen.TILE.HOLE]: HOLE };
         const g = new Uint8Array(COLS * ROWS);
@@ -4707,11 +4830,7 @@
         if (dist >= guardSight(g) || !inVisionCone(g, player.x, player.y)) return false;
         if (!hasLineOfSight(g.x, g.y, player.x, player.y)) return false;
         if (!isPlayerInBush() && isStillByBush(g)) return false;
-        if (isPlayerInBush()) {
-          const bushKey = getPlayerBushCell();
-          const witnessed = !!(bushKey && g.witnessedBushes && g.witnessedBushes[bushKey] > simTime);
-          if (!witnessed) return false; // hidden in a bush: unseen even from right next to it, unless the guard saw you dive in
-        }
+        if (isPlayerInBush()) return false; // a bush hides him completely
         return true;
       }
 
@@ -4721,9 +4840,9 @@
         return dist < (g.sight || SIGHT_RANGE) * 1.4 && hasLineOfSight(g.x, g.y, decoy.x, decoy.y);
       }
 
-      function deployDecoy() {
+      function deployDecoy(botAngle = null) {
         if (gameState !== 'playing' || decoyCooldown > 0) return;
-        const facingAngle = Math.hypot(player.vx, player.vy) > 0.1 ? Math.atan2(player.vy, player.vx) : 0;
+        const facingAngle = botAngle !== null ? botAngle : Math.hypot(player.vx, player.vy) > 0.1 ? Math.atan2(player.vy, player.vx) : 0;
         decoy = {
           x: player.x, y: player.y,
           vx: Math.cos(facingAngle) * (PLAYER_SPEED * 0.65),
@@ -5005,7 +5124,7 @@
             if (gameState === 'playing' && Math.hypot(px - c * t, py - sn * t) < SNIPER_HIT_R) {
               gameState = 'lost'; playerPopped = true;
               if (!bench.active) sfx.lose();
-              deathCause = 'Boss sniper / Bắn tỉa (boss)'; setStatus('Sniped by The Director! Press R to try again.');
+              deathBy = actingGuard; deathCause = 'Boss sniper / Bắn tỉa (boss)'; setStatus('Sniped by The Director! Press R to try again.');
             }
           });
           fireTime = 0.55;
@@ -5061,7 +5180,7 @@
           fireTime = (waves - 1) * 0.5;
         } else if (atk.name === 'slam') {
           if (Math.hypot(player.x - g.x, player.y - g.y) < DIRECTOR_SLAM_R + 0.05) {
-            deathCause = 'Boss slam / Boss dậm đất'; killPlayer('Crushed by the Director\'s slam! Press R to try again.');
+            deathBy = actingGuard; deathCause = 'Boss slam / Boss dậm đất'; killPlayer('Crushed by the Director\'s slam! Press R to try again.');
           }
           const n = rage ? 20 : 14;
           const base = Math.random() * Math.PI * 2;
@@ -5361,7 +5480,7 @@
             g.vx = Math.cos(atk.ang) * sp;
             g.vy = Math.sin(atk.ang) * sp;
             if (Math.hypot(player.x - g.x, player.y - g.y) < g.r + 0.24) {
-              deathCause = 'Boss charge / Boss lao vào'; killPlayer('Run over by The Director! Press R to try again.');
+              deathBy = actingGuard; deathCause = 'Boss charge / Boss lao vào'; killPlayer('Run over by The Director! Press R to try again.');
               return;
             }
             const crashed = res.hitX || res.hitY;
@@ -5612,6 +5731,17 @@
           if (canPlayerOccupy(g.x + dx, g.y, GUARD_RADIUS)) g.x += dx;
           if (canPlayerOccupy(g.x, g.y + dy, GUARD_RADIUS)) g.y += dy;
         };
+        // calm patrollers keep their distance: push apart, and the later one picks a different route
+        const calm = guards.filter(g => !g.dead && !(g.spawnT > 0) && !isBig(g) && !(g.alertT > 0) && !(g.lureT > 0) && g.state !== 'chase' && (g.stunTimer || 0) <= 0 && !getGuardZone(g)?.anchored);
+        for (let i = 0; i < calm.length; i++) for (let j = i + 1; j < calm.length; j++) {
+          const a = calm[i], b = calm[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+          if (d >= 3.5 || d < 0.01 || !hasLineOfSight(a.x, a.y, b.x, b.y)) continue;
+          const push = (3.5 - d) * 0.008;
+          nudge(a, -dx / d * push, -dy / d * push); nudge(b, dx / d * push, dy / d * push);
+          if (d < 2.8 && !b.returningHome && !(b.spaceCd > simTime && b.spaceCd < simTime + 5)) {
+            b.path = []; b.target = null; b.arrived = false; b.spaceCd = simTime + 4;
+          }
+        }
         for (let pass = 0; pass < 2; pass++) {
           for (let i = 0; i < guards.length; i++) {
             const a = guards[i];
@@ -5786,7 +5916,7 @@
         for (const g of guards) {
           if (g.dead || (g.stunTimer || 0) > 0 || isCharging(g)) continue;
           const d = Math.hypot(g.x - player.x, g.y - player.y);
-          if (d <= strikeReach(g) * 0.96 && isBehindGuard(g) && hasLineOfSight(player.x, player.y, g.x, g.y) && !(g.boss && g.shield > 0)) {
+          if (d <= strikeReach(g) * 0.96 && (isBehindGuard(g) || g.slashRecover > 0) && hasLineOfSight(player.x, player.y, g.x, g.y) && !(g.boss && g.shield > 0)) {
             strikeCooldown = STRIKE_COOLDOWN;
             strikeFlashTimer = 0.22;
             strikeFlashPos = { x: g.x, y: g.y };
@@ -5854,10 +5984,10 @@
         if (isCharging(targetGuard)) {
           setStatus('CLANG! It is winding up an attack and can\'t be stunned.');
           return false;
-        } else if (isBehindGuard(targetGuard) && targetGuard.boss && targetGuard.shield > 0) {
+        } else if ((isBehindGuard(targetGuard) || targetGuard.slashRecover > 0) && targetGuard.boss && targetGuard.shield > 0) {
           setStatus('CLANG! The boss armor is up - wait for it to drop, then stab it from behind again.');
           return false;
-        } else if (isBehindGuard(targetGuard)) {
+        } else if (isBehindGuard(targetGuard) || targetGuard.slashRecover > 0) {
           applyStunTo(targetGuard);
           targetGuard.state = 'stunned';
           targetGuard.windingUp = false;
@@ -6287,6 +6417,18 @@
         return activeTunnelSweepPlan;
       }
 
+      // calm patrols avoid spots near where another guard is, or is heading
+      function patrolSpacing(g, x, y) {
+        let k = 1;
+        for (const o of guards) {
+          if (o === g || o.dead) continue;
+          let d = Math.hypot(o.x - x - 0.5, o.y - y - 0.5);
+          if (o.target) d = Math.min(d, Math.hypot(o.target[0] - x, o.target[1] - y));
+          if (d < 11) k *= 0.03 + 0.97 * (d / 11) * (d / 11);
+        }
+        return k;
+      }
+
       function chooseSearchTarget(g) {
         // investigation ID = the sighting time the guard is working on. A new sighting starts a new investigation,
         // so the old checkpoint is dropped at once instead of being finished first.
@@ -6343,6 +6485,7 @@
             // uncapped: the longer a zone tile goes unchecked, the more it is worth, so the guard has to scout every tile of its zone
             let score = (1 + ZONE_HEAT_RATE * Math.max(0, simTime - Math.max(checkedAt[ci], 0))) * (0.5 + 0.5 * Math.min(3, hideScore[ci])) * Math.min(1, dist / 6);
             score *= 0.85 + Math.random() * 0.3;
+            if (g.alertT <= 0) score *= patrolSpacing(g, x, y);
             if (score > bestZScore) { bestZScore = score; bestZ = ci; }
           }
           if (bestZ < 0) { g.path = []; g.target = null; return; }
@@ -6435,6 +6578,7 @@
               if (hisD < myD) closerTeammate = true;
             }
             if (closerTeammate) score *= 0.4;
+            if (!alertSearch) score *= patrolSpacing(g, x, y);
             if (score > bestScore) { bestScore = score; bestIdx = i; }
           }
         }
@@ -6560,6 +6704,11 @@
             pushY -= Math.sin(ang) * 0.35;
           }
         }
+        {
+          // wall feelers only steer sideways: at a hallway mouth their combined push could stall the guard
+          const bl = Math.hypot(dx, dy) || 1, along = (pushX * dx + pushY * dy) / bl;
+          if (along < 0) { pushX -= along * dx / bl; pushY -= along * dy / bl; }
+        }
         dx += pushX;
         dy += pushY;
 
@@ -6598,10 +6747,12 @@
         if ((hitX || hitY) && Math.hypot(dx, dy) > 0.01) {
           const nudge = speed * 0.45 * dt;
           if (hitX && !hitY) {
-            const signY = dy >= 0 ? 1 : -1;
+            const off = Math.floor(g.y) + 0.5 - g.y; // toward the lane centre when the way is open from there
+            const signY = Math.abs(off) > 0.02 && canPlayerOccupy(nextX, g.y + off, GUARD_RADIUS) ? Math.sign(off) : (dy >= 0 ? 1 : -1);
             if (canPlayerOccupy(g.x, g.y + signY * nudge, GUARD_RADIUS)) g.y += signY * nudge;
           } else if (hitY && !hitX) {
-            const signX = dx >= 0 ? 1 : -1;
+            const off = Math.floor(g.x) + 0.5 - g.x;
+            const signX = Math.abs(off) > 0.02 && canPlayerOccupy(g.x + off, nextY, GUARD_RADIUS) ? Math.sign(off) : (dx >= 0 ? 1 : -1);
             if (canPlayerOccupy(g.x + signX * nudge, g.y, GUARD_RADIUS)) g.x += signX * nudge;
           }
         }
@@ -6651,7 +6802,8 @@
           g.facing += diff;
         }
 
-        if (dist < 0.55 && g.path.length) g.path.shift();
+        // at a corner, keep the waypoint until the next one is reachable without clipping the wall
+        if (dist < 0.55 && g.path.length && (dist < 0.2 || g.path.length < 2 || hasClearCorridor(g.x, g.y, g.path[1][0] + 0.5, g.path[1][1] + 0.5))) g.path.shift();
       }
 
       // 0..1, rises linearly with the campaign level and with each hit the boss has taken
@@ -6792,7 +6944,7 @@
             if (gameState === 'playing' && Math.hypot(px - c * proj, py - sn * proj) < SNIPER_HIT_R * 0.82) {
               gameState = 'lost'; playerPopped = true;
               if (!bench.active) sfx.lose();
-              deathCause = 'Boss sniper / Bắn tỉa (boss)'; setStatus('Sniped by Deadeye Overlord! Press R to try again.');
+              deathBy = actingGuard; deathCause = 'Boss sniper / Bắn tỉa (boss)'; setStatus('Sniped by Deadeye Overlord! Press R to try again.');
             }
           };
           g.dQueue = g.dQueue || [];
@@ -6913,7 +7065,7 @@
           gameState = 'lost';
           playerPopped = true;
           if (!bench.active) sfx.lose();
-          deathCause = 'Sniper / Bắn tỉa'; setStatus('Sniped! The laser locks onto where you are heading - change direction after it locks. Press R to try again.');
+          deathBy = actingGuard; deathCause = 'Sniper / Bắn tỉa'; setStatus('Sniped! The laser locks onto where you are heading - change direction after it locks. Press R to try again.');
         }
       }
       function drawSniperLaser(g) {
@@ -6995,14 +7147,14 @@
           gameState = 'lost';
           playerPopped = true;
           if (!bench.active) sfx.lose();
-          deathCause = 'Grenade / Lựu đạn'; setStatus('Blown up by a grenade! Leave the red circle, or put a wall between you and the blast. Press R to try again.');
+          deathBy = gr.by; deathCause = 'Grenade / Lựu đạn'; setStatus('Blown up by a grenade! Leave the red circle, or put a wall between you and the blast. Press R to try again.');
         }
       }
       function updateGrenades(dt) {
         for (let i = grenades.length - 1; i >= 0; i--) {
           const gr = grenades[i];
           gr.t += dt;
-          if (gr.t >= gr.flight + GRENADE_FUSE) { grenades.splice(i, 1); explodeGrenade(gr); if (gameState !== 'playing') return; }
+          if (gr.t >= gr.flight + GRENADE_FUSE) { grenades.splice(i, 1); const nb = bullets.length; explodeGrenade(gr); for (let j = nb; j < bullets.length; j++) bullets[j].by = gr.by; if (gameState !== 'playing') return; }
         }
       }
       function drawGrenades() {
@@ -7237,15 +7389,9 @@
         for (const g of guards) {
           if (g.dead) continue;
           const prevSees = !!g.sees;
-          if (bushKey && (g.stunTimer || 0) <= 0) {
-            const dist = Math.hypot(player.x - g.x, player.y - g.y);
-            if (prevSees && dist < (g.sight || SIGHT_RANGE) + 1.5 && hasLineOfSight(g.x, g.y, player.x, player.y)) {
-              g.witnessedBushes = g.witnessedBushes || {};
-              g.witnessedBushes[bushKey] = simTime + ALERT_TIME * 1.4;
-            }
-          }
+          if (g.bushTarget && (!playerInBush || Math.hypot(player.x - g.bushTarget.x, player.y - g.bushTarget.y) > 1.5)) { g.bushTarget = null; g.bushShotsLeft = 0; }
           // Bumping into the player (e.g. walking into a bush they hide in) aggroes the guard instantly
-          const bump = (g.stunTimer || 0) <= 0 && !g.spawnT && !isStillByBush(g) && Math.hypot(player.x - g.x, player.y - g.y) < GUARD_RADIUS + 0.3;
+          const bump = (g.stunTimer || 0) <= 0 && !g.spawnT && !isStillByBush(g) && !(playerInBush && Math.hypot(player.vx || 0, player.vy || 0) < 0.1) && Math.hypot(player.x - g.x, player.y - g.y) < GUARD_RADIUS + 0.3;
           const rawSees = bump || canSeePlayer(g);
           if (bump) {
             g.noticeTimer = GUARD_NOTICE_TIME * (g.noticeMul || 1);
@@ -7265,7 +7411,7 @@
           // A brief glimpse is still enough to trigger a proper investigation.
           // Give the guard extra time to follow the escape tunnel after line of sight breaks.
           if (prevSees && !g.sees && g.state === 'chase') {
-            const investigateTime = 18;
+            const investigateTime = 10;
             g.alertT = Math.max(g.alertT || 0, investigateTime);
             alertTimer = Math.max(alertTimer, investigateTime);
             g.sweeping = false;
@@ -7274,19 +7420,6 @@
             // saw the player heading into a door: follow through it instead of stopping short
             const past = g.lastSeen && spotPastDoor(g.lastSeen, g.seenVel);
             if (past) g.lastSeen = past;
-          }
-          if (prevSees && !g.sees && playerInBush && inBounds(pGx, pGy) && grid[idx(pGx, pGy)] === BUSH) {
-            const dist = Math.hypot(player.x - g.x, player.y - g.y);
-            if (dist < (g.sight || SIGHT_RANGE) + 1.5 && hasLineOfSight(g.x, g.y, pGx + 0.5, pGy + 0.5)) {
-              g.witnessedBushes = g.witnessedBushes || {};
-              g.witnessedBushes[bushKey] = simTime + ALERT_TIME * 1.4;
-              g.bushTarget = { x: pGx + 0.5, y: pGy + 0.5 };
-              g.bushShotsLeft = 2;
-              g.state = 'chase';
-              alertTimer = Math.max(alertTimer, ALERT_TIME * 0.75);
-              g.alertT = Math.max(g.alertT || 0, ALERT_TIME * 0.75);
-              g.focus = { x: pGx + 0.5, y: pGy + 0.5, vx: 0, vy: 0, t: simTime };
-            }
           }
         }
       }
@@ -7482,8 +7615,9 @@
         if (!wasChasing && !bench.active) sfx.spot();
         const toPlayer = Math.atan2(player.y - g.y, player.x - g.x);
         let diff = ((toPlayer - g.facing + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-        const turnMul = (g.kind === 'ricochet' || g.kind === 'boss2') ? 0.45 : 1;
-        const maxTurn = ((g.recover > 0 || (g.windingUp && (g.kind === 'shotgun' || g.kind === 'sniper' || g.snipeLocked || g.bounceAim))) ? 0 : (g.windingUp ? MAX_GUARD_TURN_RATE * (g.boss ? 0.8 : 0.55) : MAX_GUARD_TURN_RATE * 1.35)) * turnMul * dt;
+        // shotguns can still turn while winding up, just slowly, so they track you into their shot
+        const turnMul = ((g.kind === 'ricochet' || g.kind === 'boss2') ? 0.45 : 1) * ((g.kind === 'shotgun' && g.windingUp) ? 0.3 : 1);
+        const maxTurn = ((g.recover > 0 || (g.windingUp && (g.kind === 'sniper' || g.snipeLocked || g.bounceAim))) ? 0 : (g.windingUp ? MAX_GUARD_TURN_RATE * (g.boss ? 0.8 : 0.55) : MAX_GUARD_TURN_RATE * 1.35)) * turnMul * dt;
         if ((g.kind === 'sniper' || g.kind === 'mb_sniper') && maxTurn > 0) diff *= 1 - Math.exp(-9 * dt); // ease toward the target for a smooth sweep
         if (Math.abs(diff) > maxTurn) diff = Math.sign(diff) * maxTurn;
         g.facing += diff;
@@ -7519,13 +7653,16 @@
           const maxTurn = MAX_GUARD_TURN_RATE * dt;
           if (Math.abs(diff) > maxTurn) diff = Math.sign(diff) * maxTurn;
           g.facing += diff;
-          g.target = [Math.floor(decoy.x), Math.floor(decoy.y)];
+          const ring = guards.indexOf(g) * 2.4;
+          let sx = decoy.x + Math.cos(ring) * 1.6, sy = decoy.y + Math.sin(ring) * 1.6;
+          if (!isGuardWalkable(Math.floor(sx), Math.floor(sy))) { sx = decoy.x; sy = decoy.y; }
+          g.target = [Math.floor(sx), Math.floor(sy)];
           g.repath -= dt;
           if (g.repath <= 0 || !g.path.length) {
             g.repath = 0.25;
             g.path = findPathFast(g, g.target[0], g.target[1], true);
           }
-          steerGuardHumanLike(g, ALERT_SPEED * (g.speedMul || 1), dt, decoy.x, decoy.y, false);
+          steerGuardHumanLike(g, ALERT_SPEED * (g.speedMul || 1), dt, sx, sy, false);
           return;
         } else if (noticing) {
           g.vx *= Math.exp(-12 * dt);
@@ -7668,7 +7805,24 @@
               if (isGuardWalkable(Math.floor(lx), Math.floor(ly)) && hasLineOfSight(goal.x, goal.y, lx, ly)) goal = { x: lx, y: ly };
             }
             if (!goal && !g.sweeping) { g.state = 'search'; g.target = null; g.path = []; g.arrived = false; return; }
-            if (!g.sweeping && !sees && goal && Math.hypot(g.x - goal.x, g.y - goal.y) < 0.6) { g.sweeping = true; g.lastSeen = null; g.path = []; g.target = null; }
+            if (sees) g.pushedOn = false;
+            if (!g.sweeping && !sees && goal && Math.hypot(g.x - goal.x, g.y - goal.y) < 0.6) {
+              // Lost the player at the last-seen spot: keep walking a few tiles along the heading they had, then sweep
+              const sv = g.seenVel || { x: 0, y: 0 };
+              const sp = Math.hypot(sv.x, sv.y);
+              if (!g.pushedOn && sp > 0.1) {
+                g.pushedOn = true;
+                const dx = sv.x / sp, dy = sv.y / sp;
+                let ex = goal.x, ey = goal.y;
+                for (let i = 0.5; i <= 3.5; i += 0.5) {
+                  const nx = goal.x + dx * i, ny = goal.y + dy * i;
+                  if (!isGuardWalkable(Math.floor(nx), Math.floor(ny))) break;
+                  ex = nx; ey = ny;
+                }
+                if (Math.hypot(ex - goal.x, ey - goal.y) > 0.5) { g.lastSeen = { x: ex, y: ey }; g.lastSeenTime = simTime; g.path = []; g.target = null; return; }
+              }
+              g.sweeping = true; g.lastSeen = null; g.path = []; g.target = null;
+            }
             if (g.sweeping) {
               if (!g.path.length || !g.target) chooseSearchTarget(g);
               if (g.path.length && g.target) {
@@ -7766,14 +7920,38 @@
       // =========================================================================
       // Auto-Play AI & Auto-Test Benchmark
       // =========================================================================
-      const AUTO_TEST_BATCH_STEPS = 120;
-      const AUTO_TEST_FRAME_BUDGET_MS = 28;
+      const AUTO_TEST_BATCH_STEPS = 100000; // the time budget is the real limit
+      const AUTO_TEST_FRAME_BUDGET_MS = 200;
       const AUTO_TEST_MAX_SIM_TIME = 120;
+      // Lag throttle: shrink the per-frame time budget when the browser struggles, grow it back when it recovers
+      let autoBudget = AUTO_TEST_FRAME_BUDGET_MS, autoBatchEnd = 0;
+      function throttleAutoTest(frameStart, steps) {
+        const now = performance.now(), gap = autoBatchEnd ? frameStart - autoBatchEnd : 0;
+        const lagging = (gap > 40 && gap < 1000) || (now - frameStart) / steps > 4; // slow redraw, or heavy sim steps
+        autoBudget = lagging ? Math.max(16, autoBudget * 0.6) : Math.min(AUTO_TEST_FRAME_BUDGET_MS, autoBudget * 1.15);
+        autoBatchEnd = now;
+      }
       const ap = { path: [], timer: 0, action: '', wait: 0, goal: null, restart: 0, hide: -1, lastPos: { x: 0, y: 0 }, stuckAcc: 0, anchor: null, stallT: 0, risk: 0, progressSnapshot: null, recovery: false, recoveryStage: 0, recoveryUntil: 0, targetGuard: null, guardMemory: new Map(), targetLock: 0, lastTargetChange: 0, combat: { state: 'IDLE', target: null, stateT: 0, attemptCooldown: 0, verifyT: 0, attempts: 0, maxAttempts: 2 }, combatMove: null, combatT: -1, lureMemory: new Map(), lureAttempt: null, checks: {}, resumeFrom: null, combatRecovery: { active: false, reason: '', timer: 0, duration: 1.5, previousTarget: null, objectiveResume: false }, blacklist: new Map() };
       const bench = {
         active: false, runs: 0, targetRuns: Infinity, wins: 0, losses: 0, timeouts: 0,
-        totalTime: 0, bestWinTime: Infinity, totalDiamonds: 0, totalStuns: 0, totalGadgets: 0
+        totalTime: 0, bestWinTime: Infinity, totalDiamonds: 0, totalStuns: 0, totalGadgets: 0,
+        winTimes: [], lossTimes: [], streak: 0, bestStreak: 0, // streak: +n wins in a row, -n losses in a row
+        killDist: {}, killState: {}, seenAtDeath: {}, seenEarly: {}, moveAtDeath: {}, phase: {}, byStyle: {}, byEnv: {}, byGuardType: {}, byGuardCount: {}, ambushBy: {}, recent: [], chasedRuns: 0, chaseSum: 0
       };
+      // rolling trace of the last few seconds of the current bench run (sampled every 0.25s), used to explain deaths
+      const deathTrace = [];
+      let runFirstChase = null;
+      const runAggro = new Set(); // guard types that actually saw the player during this run
+      const noteAggro = () => { for (const g of guards) if (!g.dead && g.sees) runAggro.add(killerName(g)); };
+      let curMapStyle = null, curMapEnv = null;
+      function recordDeathTrace() {
+        noteAggro();
+        if (deathTrace.length && simTime - deathTrace[deathTrace.length - 1].t < 0.25) return;
+        const seen = guards.filter(g => !g.dead && g.sees).length;
+        if (runFirstChase === null && guards.some(g => !g.dead && g.state === 'chase')) runFirstChase = simTime;
+        deathTrace.push({ t: simTime, seen, speed: Math.hypot(player.vx || 0, player.vy || 0) });
+        if (deathTrace.length > 8) deathTrace.shift();
+      }
       let autoPlay = false;
       // Risk taking: when the bot makes no real progress for a while (hiding, waiting for gaps, lying low...)
       // it enters recovery. Guard danger values are never scaled down. ap.risk goes 0 -> 1 over AP_RISK_RAMP seconds after AP_RISK_START seconds stuck.
@@ -7804,15 +7982,59 @@
         document.getElementById('stDiamonds').textContent = String(bench.totalDiamonds);
         document.getElementById('stStuns').textContent = String(bench.totalStuns);
         document.getElementById('stGadgets').textContent = String(bench.totalGadgets);
-        document.getElementById('stDeaths').textContent = Object.entries(bench.runs ? bench.deaths || {} : {})
-          .sort((a, b) => b[1] - a[1]).map(([k, n]) => `${biText(k)} ${n} (${Math.round(n / bench.losses * 100)}%)`).join(', ') || '-';
-        document.getElementById('stSpots').textContent = Object.entries(bench.runs ? bench.spots || {} : {})
-          .sort((a, b) => b[1] - a[1]).map(([k, n]) => `${biText(k)} ${n} (${Math.round(n / bench.losses * 100)}%)`).join(', ') || '-';
+        const avgOf = a => a.length ? `${(a.reduce((x, y) => x + y, 0) / a.length).toFixed(1)}s` : '-';
+        const medOf = a => { if (!a.length) return '-'; const q = [...a].sort((x, y) => x - y), m = q.length >> 1; return `${(q.length % 2 ? q[m] : (q[m - 1] + q[m]) / 2).toFixed(1)}s`; };
+        const perRun = v => bench.runs > 0 ? (v / bench.runs).toFixed(2) : '0.00';
+        document.getElementById('stMedWin').textContent = medOf(bench.winTimes);
+        document.getElementById('stSlowWin').textContent = bench.winTimes.length ? `${Math.max(...bench.winTimes).toFixed(1)}s` : '-';
+        document.getElementById('stAvgDeath').textContent = avgOf(bench.lossTimes);
+        document.getElementById('stStreak').textContent = bench.streak > 0 ? `${bench.streak}W` : bench.streak < 0 ? `${-bench.streak}L` : '0';
+        document.getElementById('stBestStreak').textContent = `${bench.bestStreak}W`;
+        document.getElementById('stDiaRun').textContent = perRun(bench.totalDiamonds);
+        document.getElementById('stStunRun').textContent = perRun(bench.totalStuns);
+        document.getElementById('stGadRun').textContent = perRun(bench.totalGadgets);
+        document.getElementById('stDiaWin').textContent = bench.wins > 0 ? (bench.totalDiamonds / bench.wins).toFixed(1) : '0.0';
+        const sortedList = (id, data) => {
+          document.getElementById(id).innerHTML = Object.entries(bench.runs ? data || {} : {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<div class="stRow"><span>${biText(k)}</span><strong>${n} (${Math.round(n / bench.losses * 100)}%)</strong></div>`).join('') || '-';
+        };
+        sortedList('stKillDist', bench.killDist);
+        sortedList('stKillState', bench.killState);
+        sortedList('stSeenAt', bench.seenAtDeath);
+        sortedList('stSeenEarly', bench.seenEarly);
+        sortedList('stMove', bench.moveAtDeath);
+        sortedList('stPhase', bench.phase);
+        const winList = (id, data) => {
+          document.getElementById(id).innerHTML = Object.entries(bench.runs ? data : {}).sort((a, b) => a[1].wins / a[1].runs - b[1].wins / b[1].runs || b[1].runs - a[1].runs)
+            .map(([k, r]) => `<div class="stRow"><span>${biText(k)}</span><strong>${Math.round(r.wins / r.runs * 100)}% (${r.wins}/${r.runs})</strong></div>`).join('') || '-';
+        };
+        winList('stByStyle', bench.byStyle);
+        winList('stByEnv', bench.byEnv);
+        document.getElementById('stByType').innerHTML = Object.entries(bench.runs ? bench.byGuardType : {}).sort((a, b) => b[1].deaths / b[1].runs - a[1].deaths / a[1].runs || b[1].runs - a[1].runs)
+          .map(([k, r]) => `<div class="stRow"><span>${biText(k)}</span><strong>${Math.round(r.deaths / r.runs * 100)}% (${r.deaths}/${r.runs})</strong></div>`).join('') || '-';
+        winList('stByCount', bench.byGuardCount);
+        document.getElementById('stAmbush').innerHTML = Object.entries(bench.runs ? bench.ambushBy : {}).sort((a, b) => b[1].kills - a[1].kills)
+          .map(([k, r]) => `<div class="stRow"><span>${biText(k)}</span><strong>${Math.round(r.ambush / r.kills * 100)}% (${r.ambush}/${r.kills})</strong></div>`).join('') || '-';
+        document.getElementById('stRecent').textContent = bench.recent.length ? `${Math.round(bench.recent.filter(Boolean).length / bench.recent.length * 100)}%` : '-';
+        document.getElementById('stChase').textContent = bench.losses > 0 && bench.chasedRuns > 0
+          ? `${Math.round(bench.chasedRuns / bench.losses * 100)}% · avg ${(bench.chaseSum / bench.chasedRuns).toFixed(1)}s` : '-';
+        const list = (id, data, pick, strip) => {
+          document.getElementById(id).innerHTML = Object.entries(bench.runs ? data || {} : {}).filter(([k]) => pick(k))
+            .sort((a, b) => b[1] - a[1]).map(([k, n]) => `<div class="stRow"><span>${strip(biText(k))}</span><strong>${n} (${Math.round(n / bench.losses * 100)}%)</strong></div>`).join('') || '-';
+        };
+        const all = () => true, same = t => t;
+        const isTerrain = k => /^(Dead end|Narrow hall|Wall corner|Open area)/.test(k);
+        const isNear = k => /^(Surrounded|1 guard near|Shot from afar)/.test(k);
+        const isDoing = k => k.startsWith('Doing: ');
+        list('stKillers', bench.killers, all, same);
+        list('stDeaths', bench.deaths, all, same);
+        list('stTerrain', bench.spots, isTerrain, same);
+        list('stNear', bench.spots, isNear, same);
+        list('stDoing', bench.spots, isDoing, t => t.replace(/^(Doing|L\u00fac): /, ''));
+        list('stOther', bench.spots, k => !isTerrain(k) && !isNear(k) && !isDoing(k), same);
         document.getElementById('stCopy').onclick = e => {
           const btn = e.currentTarget;
-          const txt = [['Runs / Số lượt', 'stRuns'], ['Win Rate / Tỷ lệ thắng', 'stWinRate'], ['W/L/T / Thắng/Thua/Hết giờ', 'stWLT'], ['Avg Time / Thời gian TB', 'stAvgTime'], ['Best Win / Thắng nhanh nhất', 'stBestTime'],
-            ['Diamonds / Kim cương', 'stDiamonds'], ['Stuns / Lần choáng', 'stStuns'], ['Gadgets / Dụng cụ', 'stGadgets'], ['Death causes / Nguyên nhân chết', 'stDeaths'], ['Death zones / Vùng chết', 'stSpots']]
-            .map(([k, id]) => `${biText(k)}: ${document.getElementById(id).textContent}`).join('\n');
+          const txt = [...document.querySelectorAll('#autoTestStats .stGroup')].map(g => [`== ${g.querySelector('.stTitle').textContent} ==`,
+            ...[...g.querySelectorAll('.stRow')].map(r => `${r.firstElementChild.textContent}: ${r.lastElementChild.textContent}`)].join('\n')).join('\n\n');
           const done = () => { btn.textContent = biText('Copied / Đã copy'); setTimeout(() => { btn.textContent = biText('Copy stats / Sao chép'); }, 1200); };
           const fallback = () => {
             const a = document.createElement('textarea'); a.value = txt; document.body.appendChild(a); a.select();
@@ -7825,17 +8047,45 @@
 
       // Single unified finalizeBenchRun function
       let deathCause = '';
+      let actingGuard = null, deathBy = null; // guard being updated right now / guard that got the kill
+      const KILLER_NAMES = { elite: 'Elite / Tinh nhuệ', burst: 'Burst / Bắn loạt', shotgun: 'Shotgun / Hoa cải', ricochet: 'Ricochet / Đạn nảy', melee: 'Melee / Cận chiến',
+        homing: 'Homing / Đạn đuổi', sniper: 'Sniper / Bắn tỉa', grenade: 'Grenadier / Lính lựu đạn' };
+      function killerName(g) {
+        if (!g) return deathCause.startsWith('Pit') ? 'No one (pit) / Không ai (hố)' : 'Unknown / Không rõ';
+        if (!g.kind) return 'Normal guard / Lính thường';
+        const kd = GUARD_KINDS[g.kind];
+        if (kd && kd.boss) return `${kd.title} (boss) / ${kd.title} (boss)`;
+        return KILLER_NAMES[g.kind] || `${g.kind} / ${g.kind}`;
+      }
       const AP_ACTION_VI = {
-        'running to bush': 'đang chạy tới bụi', 'waiting in hiding': 'đang trốn chờ', 'no route': 'không có đường',
+        'predicting, waiting': 'đoán trước và chờ', 'running to bush': 'đang chạy tới bụi', 'waiting in hiding': 'đang trốn chờ', 'no route': 'không có đường',
         'heading to exit': 'đang tới cửa ra', 'grabbing diamond': 'đang lấy kim cương', 'stunning guard': 'đang đâm choáng lính',
         'breaking the aim': 'đang tránh ngắm bắn', 'dashing to exit': 'lao ra cửa', 'risking a diamond': 'liều lấy kim cương',
         'risking a stun': 'liều đâm choáng', 'breaking out': 'đang phá vây', 'hiding': 'đang nấp', 'risking it': 'đang liều'
       };
       function finalizeBenchRun(outcome) {
-        if (bench.runs === 0) { bench.deaths = {}; bench.spots = {}; }
+        if (bench.runs === 0) { bench.deaths = {}; bench.spots = {}; bench.killers = {}; bench.winTimes = []; bench.lossTimes = []; bench.streak = 0; bench.bestStreak = 0; bench.killDist = {}; bench.killState = {}; bench.seenAtDeath = {}; bench.seenEarly = {}; bench.moveAtDeath = {}; bench.phase = {}; bench.byStyle = {}; bench.byEnv = {}; bench.byGuardType = {}; bench.byGuardCount = {}; bench.ambushBy = {}; bench.recent = []; bench.chasedRuns = 0; bench.chaseSum = 0; }
         if (outcome !== 'won' && outcome !== 'timeout') {
+          const bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
+          const kd = deathBy ? Math.hypot(deathBy.x - player.x, deathBy.y - player.y) : null;
+          bump(bench.killDist, kd == null ? 'Unknown / Không rõ' : kd < 1 ? '< 1 tile / < 1 ô' : kd < 2 ? '1–2 tiles / 1–2 ô' : kd < 4 ? '2–4 tiles / 2–4 ô' : '4+ tiles / 4+ ô');
+          const KS = { chase: 'Chasing / Đang đuổi', search: 'Searching / Đang tìm', alert: 'Alerted / Cảnh giác' };
+          bump(bench.killState, deathBy ? (KS[deathBy.state] || `${deathBy.state} / ${deathBy.state}`) : 'None (pit/other) / Không có');
+          const seenNow = guards.filter(g => !g.dead && g.sees).length;
+          bump(bench.seenAtDeath, seenNow >= 3 ? '3+ guards watching / 3+ lính đang thấy' : `${seenNow} guard${seenNow === 1 ? '' : 's'} watching / ${seenNow} lính đang thấy`);
+          const seenEarly = deathTrace.some(sm => sm.seen > 0 && simTime - sm.t <= 1.5);
+          bump(bench.seenEarly, seenEarly ? 'Spotted 1.5s before death / Bị thấy 1.5s trước khi chết' : 'Ambush, no warning / Bị đánh lén, không báo trước');
+          const amb = bench.ambushBy[killerName(deathBy)] || (bench.ambushBy[killerName(deathBy)] = { ambush: 0, kills: 0 });
+          amb.kills++;
+          if (!seenEarly) amb.ambush++;
+          const speed = Math.hypot(player.vx || 0, player.vy || 0);
+          bump(bench.moveAtDeath, speed < 0.1 ? 'Standing still / Đứng yên' : 'Moving / Đang di chuyển');
+          bump(bench.phase, simTime < 20 ? 'Early (<20s) / Sớm (<20s)' : simTime < 45 ? 'Mid (20–45s) / Giữa (20–45s)' : 'Late (45s+) / Muộn (45s+)');
+          if (runFirstChase !== null) { bench.chasedRuns++; bench.chaseSum += simTime - runFirstChase; }
           const k = deathCause || 'Other / Khác';
           bench.deaths[k] = (bench.deaths[k] || 0) + 1;
+          const who = killerName(deathBy);
+          bench.killers[who] = (bench.killers[who] || 0) + 1;
           // where and how it died: terrain around the player, and what auto play was doing
           const free = (dx, dy) => canPlayerOccupy(player.x + dx, player.y + dy, 0.26) && !blockedByBig(player.x + dx, player.y + dy);
           const l = free(-1, 0), r = free(1, 0), u = free(0, -1), d = free(0, 1), open = l + r + u + d;
@@ -7847,7 +8097,24 @@
           if (isPlayerInBush()) tags.push('In bush / trong bụi');
           for (const t of tags) bench.spots[t] = (bench.spots[t] || 0) + 1;
         }
-        deathCause = '';
+        deathTrace.length = 0; runFirstChase = null;
+        const died = outcome !== 'won' && outcome !== 'timeout';
+        noteAggro();
+        for (const name of runAggro) {
+          const row = bench.byGuardType[name] || (bench.byGuardType[name] = { deaths: 0, runs: 0 });
+          row.runs++;
+          if (died) row.deaths++;
+        }
+        runAggro.clear();
+        deathCause = ''; deathBy = null;
+        bench.recent.push(outcome === 'won');
+        if (bench.recent.length > 100) bench.recent.shift();
+        for (const [table, name] of [[bench.byStyle, curMapStyle], [bench.byEnv, curMapEnv], [bench.byGuardCount, `${guardStarts.length} guards / ${guardStarts.length} lính`]]) {
+          if (!name) continue;
+          const row = table[name] || (table[name] = { wins: 0, runs: 0 });
+          row.runs++;
+          if (outcome === 'won') row.wins++;
+        }
         bench.runs++;
         bench.totalTime += simTime;
         bench.totalDiamonds += collectedDiamonds;
@@ -7855,19 +8122,25 @@
         bench.totalGadgets += runGadgets;
         if (outcome === 'won') {
           bench.wins++;
+          bench.winTimes.push(simTime);
           if (simTime < bench.bestWinTime) bench.bestWinTime = simTime;
+          bench.streak = bench.streak > 0 ? bench.streak + 1 : 1;
         } else if (outcome === 'timeout') {
           bench.timeouts++;
+          bench.streak = 0;
         } else {
           bench.losses++;
+          bench.lossTimes.push(simTime);
+          bench.streak = bench.streak < 0 ? bench.streak - 1 : -1;
         }
+        bench.bestStreak = Math.max(bench.bestStreak, bench.streak);
         renderAutoTestStats(true);
 
         if (Number.isFinite(bench.targetRuns) && bench.runs >= bench.targetRuns) {
           bench.active = false;
           const wr = ((bench.wins / bench.runs) * 100).toFixed(1);
           const avg = (bench.totalTime / bench.runs).toFixed(1);
-          setStatus(`Auto-test complete (${bench.runs} maps): ${wr}% win (${bench.wins}W/${bench.losses}L/${bench.timeouts}T), avg ${avg}s.`);
+          setStatus(`Auto test bot complete (${bench.runs} maps): ${wr}% win (${bench.wins}W/${bench.losses}L/${bench.timeouts}T), avg ${avg}s.`);
           resetRun();
           return;
         }
@@ -7875,22 +8148,46 @@
         previewDirty = true;
         generateSmartMap({ silent: true, cols: COLS, rows: ROWS });
         const targetLabel = Number.isFinite(bench.targetRuns) ? String(bench.targetRuns) : '∞';
-        setStatus(`Auto-test ${bench.runs}/${targetLabel} (${bench.wins}W ${bench.losses}L ${bench.timeouts}T) — running next map...`);
+        setStatus(`Auto test bot ${bench.runs}/${targetLabel} (${bench.wins}W ${bench.losses}L ${bench.timeouts}T) — running next map...`);
       }
 
       // Auto play: the main-menu thief. Diamonds first, then the exit, on a smoothed route with limited turning.
-      function apPlan() {
+      function apPlan(plain = false) { // plain: return the desired path with every guard penalty ignored
         const N = COLS * ROWS, cost = new Array(N).fill(Infinity), from = new Array(N).fill(-1), done = new Uint8Array(N);
         const live = guards.filter(g => !g.dead && (g.stunTimer || 0) <= 0);
         const danger = (x, y) => live.reduce((d, g) => {
           const r = Math.hypot(g.x - x, g.y - y);
           if (r < 2.5) d += 8;
-          if (r < (g.sight || SIGHT_RANGE) + 1 && inVisionCone(g, x, y) && hasLineOfSight(g.x, g.y, x, y)) d += 25;
+          // +4 for every guard whose sight range covers this tile, facing it or not (walls still block it); adds to the "being seen" cost below
+          if (r <= (g.sight || SIGHT_RANGE) && hasLineOfSight(g.x, g.y, x, y)) d += 4;
+          const aiming = g.windingUp && g.kind !== 'melee' && g.kind !== 'mb_melee' && g.kind !== 'grenade';
+          const snipes = g.kind === 'sniper' || g.kind === 'mb_sniper';
+          const mid = !aiming ? g.facing : snipes && Number.isFinite(g.snipeAim) ? g.snipeAim : Math.atan2(player.y - g.y, player.x - g.x); // the middle line
+          const c = Math.cos(mid), sn = Math.sin(mid), near = r < (g.sight || SIGHT_RANGE) + 1;
+          const onLine = aiming && (x - g.x) * c + (y - g.y) * sn > 0 && Math.abs((x - g.x) * sn - (y - g.y) * c) < 0.7;
+          // could this guard shoot him on this tile? melee can't, grenades lob over cover, shotguns have short range, glass stops bullets
+          const canHit = !g.melee && g.kind !== 'mb_melee' && (g.kind === 'grenade' ? r <= GRENADE_MAX
+            : (g.kind !== 'shotgun' && g.kind !== 'boss1' || r < SHOTGUN_RANGE) && hasShotLineOfSight(g.x, g.y, x, y));
+          if (onLine && hasLineOfSight(g.x, g.y, x, y)) d += 100;
+          else if (canHit && near && inVisionCone(g, x, y) && hasLineOfSight(g.x, g.y, x, y)) d += 25;
           return d;
         }, 0);
         const start = Math.floor(player.y) * COLS + Math.floor(player.x), open = [[0, start]];
         const want = new Set(pickups.filter(p => !p.collected).map(p => p.y * COLS + p.x));
         const toExit = !want.size && exitOpen();
+        // no diamond on the map and the exit still shut: hunt an unshielded boss (or mini-boss), aiming for its back
+        const hunting = new Set();
+        if (!want.size && !toExit && bossesAlive()) {
+          for (const g of live) {
+            if (!(g.boss || g.miniBoss) || g.shield > 0) continue;
+            const reach = strikeReach(g);
+            for (let y = Math.floor(g.y - reach); y <= Math.floor(g.y + reach); y++) for (let x = Math.floor(g.x - reach); x <= Math.floor(g.x + reach); x++) {
+              if (x < 0 || y < 0 || x >= COLS || y >= ROWS) continue;
+              const dx = x + 0.5 - g.x, dy = y + 0.5 - g.y;
+              if (Math.hypot(dx, dy) <= reach && dx * Math.cos(g.facing) + dy * Math.sin(g.facing) <= 0) { want.add(y * COLS + x); hunting.add(y * COLS + x); }
+            }
+          }
+        }
         cost[start] = 0;
         let target = -1;
         const push = (c, i) => { open.push([c, i]); let k = open.length - 1; while (k > 0) { const u = (k - 1) >> 1; if (open[u][0] <= open[k][0]) break; [open[u], open[k]] = [open[k], open[u]]; k = u; } };
@@ -7904,14 +8201,18 @@
           for (const [ox, oy] of DIRS4) {
             const nx = x + ox, ny = y + oy, j = ny * COLS + nx;
             if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS || done[j] || !canPlayerOccupy(nx + 0.5, ny + 0.5, 0.26) || blockedByBig(nx + 0.5, ny + 0.5)) continue;
-            const brave = ap.riskUntil > simTime && ap.riskUntil < simTime + 3 ? 0.08 : 1;
-            const c = cost[i] + 1 + danger(nx + 0.5, ny + 0.5) * brave;
+            const brave = ap.riskUntil > simTime && ap.riskUntil < simTime + 3 ? 0.25 : 1;
+            const bump = live.some(g => Math.hypot(g.x - nx - 0.5, g.y - ny - 0.5) < 1) ? 200 : 0; // not discounted when risking
+            const narrow = DIRS4.filter(([a, b]) => isPlayerWalkable(nx + a, ny + b)).length === 2 ? 4 : 1; // only 2 open sides: 4x cost
+            const c = cost[i] + (plain ? narrow : bump + (1 + danger(nx + 0.5, ny + 0.5) * brave) * narrow);
             if (c < cost[j]) { cost[j] = c; from[j] = i; push(c, j); }
           }
         }
-        ap.path = [];
-        for (let i = target; i >= 0 && i !== start; i = from[i]) ap.path.unshift([i % COLS, Math.floor(i / COLS)]);
-        ap.action = target < 0 ? 'no route' : toExit ? 'heading to exit' : 'grabbing diamond';
+        const found = [];
+        for (let i = target; i >= 0 && i !== start; i = from[i]) found.unshift([i % COLS, Math.floor(i / COLS)]);
+        if (plain) return found;
+        ap.path = found;
+        ap.action = target < 0 ? 'no route' : toExit ? 'heading to exit' : hunting.has(target) ? 'hunting boss' : 'grabbing diamond';
       }
       function apSegmentSafe(x, y) {
         const n = Math.max(1, Math.ceil(Math.hypot(x - player.x, y - player.y) / 0.2));
@@ -7923,11 +8224,19 @@
         }
         return true;
       }
+      const AP_TURN_RATE = 12; // radians/second the bot turns at
       function apSmoothDir(vx, vy, dt) {
         const want = Math.atan2(vy, vx);
         const fresh = ap.headingT === undefined || Math.abs(simTime - ap.headingT) > 0.15; // after a dodge or a pause, don't ease from an old heading
+        // close to the bush it wants to hide in: turn instantly, or the turn limit makes it circle the bush
+        const bush = ap.lay && ap.lay.path[ap.lay.path.length - 1];
+        // the same goes for any close waypoint: the turn circle is wider than the point that counts as reached
+        if (Math.hypot(vx, vy) < 1 || (bush && Math.hypot(bush[0] + 0.5 - player.x, bush[1] + 0.5 - player.y) < 2)) {
+          ap.heading = want; ap.headingT = simTime;
+          return { dx: vx / (Math.hypot(vx, vy) || 1), dy: vy / (Math.hypot(vx, vy) || 1) };
+        }
         let h = fresh ? want : ap.heading;
-        const diff = Math.atan2(Math.sin(want - h), Math.cos(want - h)), max = 12 * dt;
+        const diff = Math.atan2(Math.sin(want - h), Math.cos(want - h)), max = AP_TURN_RATE * dt;
         h += Math.max(-max, Math.min(max, diff));
         const nx = player.x + Math.cos(h) * PLAYER_SPEED * dt * 2, ny = player.y + Math.sin(h) * PLAYER_SPEED * dt * 2;
         if (!canPlayerOccupy(nx, ny, 0.26) || blockedByBig(nx, ny)) h = want; // never let the curve clip a wall
@@ -7941,10 +8250,11 @@
         const start = Math.floor(player.y) * COLS + Math.floor(player.x);
         const from = new Map([[start, -1]]), queue = [[start, 0]];
         let pick = start, far = -1;
+        const spotted = live.some(g => g.sees);
         for (let q = 0; q < queue.length; q++) {
           const [i, depth] = queue[q], x = i % COLS, y = (i - x) / COLS, cx = x + 0.5, cy = y + 0.5;
           const gap = live.reduce((m, g) => Math.min(m, Math.hypot(g.x - cx, g.y - cy)), 99);
-          const hidden = gap > 2.5 && live.every(g => grid[i] === BUSH || Math.hypot(g.x - cx, g.y - cy) > (g.sight || SIGHT_RANGE) + 2 || !hasLineOfSight(g.x, g.y, cx, cy));
+          const hidden = gap > 2.5 && live.every(g => (!spotted && grid[i] === BUSH) || Math.hypot(g.x - cx, g.y - cy) > (g.sight || SIGHT_RANGE) + 2 || !hasLineOfSight(g.x, g.y, cx, cy));
           if (hidden) { pick = i; break; }
           if (gap > far) { far = gap; pick = i; } // fallback: the spot farthest from every guard
           if (depth >= 14) continue;
@@ -8028,7 +8338,7 @@
         if (!g) return null;
         const gx = g.x - player.x, gy = g.y - player.y, d = Math.hypot(gx, gy) || 1;
         if (isBehindGuard(g) && !(g.boss && g.shield > 0) && strikeCooldown <= Math.max(0, g.windupTimer) &&
-            (d - strikeReach(g) * 0.9) / PLAYER_SPEED < g.windupTimer && hasClearCorridor(player.x, player.y, g.x, g.y, 0.26)) {
+            (d - strikeReach(g) * 0.9) / PLAYER_SPEED + 0.1 < g.windupTimer && hasClearCorridor(player.x, player.y, g.x, g.y, 0.26)) {
           ap.action = 'stunning guard';
           return { dx: gx / d, dy: gy / d };
         }
@@ -8058,13 +8368,24 @@
       }
 
       // Sidestep incoming bullets, choosing the safe direction closest to the route
+      // Auto play decoy: stop, turn 180 on the spot at the bot's smooth turn speed, then release the clone that way
+      function apStartDecoy() {
+        if (ap.turn) return; // already turning
+        let heading = Math.atan2(player.vy, player.vx);
+        if (Math.hypot(player.vx, player.vy) <= 0.1 && ap.path.length) {
+          const [wx, wy] = ap.path[0];
+          heading = Math.atan2(wy + 0.5 - player.y, wx + 0.5 - player.x);
+        }
+        ap.turn = { from: heading, angle: heading + Math.PI, start: simTime, until: simTime + Math.PI / AP_TURN_RATE };
+      }
+
       function apGadgets() {
         const live = guards.filter(g => !g.dead && (g.stunTimer || 0) <= 0);
         const seen = live.some(g => g.sees);
         // just cut off from view: release the decoy
         if (seen) ap.seenAt = simTime;
         else if (decoyCooldown <= 0 && simTime - ap.seenAt >= 0 && simTime - ap.seenAt < 0.6) {
-          deployDecoy();
+          apStartDecoy();
           ap.seenAt = -9;
         }
         // chased and a wall corner is at most one second away: drop the sound maker at its own feet
@@ -8095,22 +8416,40 @@
       }
 
       // Risking it: a guard standing in the way gets circled and stabbed instead of walked into
+      const apAiming = () => guards.some(g => !g.dead && (g.stunTimer || 0) <= 0 && g.windingUp &&
+        Math.hypot(g.x - player.x, g.y - player.y) < (g.sight || SIGHT_RANGE) + 4);
       function apCharge() {
-        if (strikeCooldown > 0.5) return null;
+        if (strikeCooldown > 0.5 || (apAiming() && !(ap.riskUntil > simTime && ap.riskUntil < simTime + 3))) return null; // apAnswerAim already takes any stab that is in time
         const route = ap.path.slice(0, 6);
+        const elite = o => o.boss || o.miniBoss;
+        // a boss or mini-boss that is open (back turned, or recovering from a swing): go straight in
+        const open = guards.find(o => elite(o) && !o.dead && (o.stunTimer || 0) <= 0 && !isCharging(o) && !(o.shield > 0) &&
+          (isBehindGuard(o) || o.slashRecover > 0) && Math.hypot(o.x - player.x, o.y - player.y) < 4.5 &&
+          hasClearCorridor(player.x, player.y, o.x, o.y, 0.26));
+        if (open && strikeCooldown <= 0.2) {
+          const d = Math.hypot(open.x - player.x, open.y - player.y) || 1;
+          ap.action = 'stabbing boss';
+          return { dx: (open.x - player.x) / d, dy: (open.y - player.y) / d };
+        }
         const g = guards.filter(o => !o.dead && (o.stunTimer || 0) <= 0 && !isCharging(o) && !(o.boss && o.shield > 0) &&
-            Math.hypot(o.x - player.x, o.y - player.y) < 3 && hasLineOfSight(player.x, player.y, o.x, o.y) &&
+            Math.hypot(o.x - player.x, o.y - player.y) < (elite(o) ? 4.5 : 3) && hasLineOfSight(player.x, player.y, o.x, o.y) &&
             route.some(([x, y]) => Math.hypot(o.x - x - 0.5, o.y - y - 0.5) < 2))
           .sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y))[0];
         if (!g) return null;
+        if (!g) return null;
+        // circling one guard for too long without a stab: give up on it for a while
+        if (ap.skip === g && simTime < ap.skipUntil && simTime > ap.skipUntil - 4) return null;
+        if (ap.chase !== g || simTime - ap.chaseSeen > 0.5 || simTime < ap.chaseStart) { ap.chase = g; ap.chaseStart = simTime; }
+        ap.chaseSeen = simTime;
+        if (simTime - ap.chaseStart > 2.5) { ap.skip = g; ap.skipUntil = simTime + 4; ap.chase = null; return null; }
         const risky = ap.riskUntil > simTime && ap.riskUntil < simTime + 3;
         // not risking it: only go in if no more than one other guard could join in
-        if (!risky && guards.filter(o => o !== g && !o.dead && (o.stunTimer || 0) <= 0 && Math.hypot(o.x - g.x, o.y - g.y) < 4).length > 1) return null;
+        if (!risky && !elite(g) && guards.filter(o => o !== g && !o.dead && (o.stunTimer || 0) <= 0 && Math.hypot(o.x - g.x, o.y - g.y) < 4).length > 1) return null;
         const fx = Math.cos(g.facing), fy = Math.sin(g.facing), px = player.x - g.x, py = player.y - g.y;
-        const reach = strikeReach(g) * 0.7;
+        const reach = strikeReach(g) * (elite(g) ? 0.9 : 0.7); // big bodies can't be approached as closely
         // facing us: use the decoy to turn its head, and swing round its side first
         const inFront = px * fx + py * fy > 0;
-        if (inFront && decoyCooldown <= 0) deployDecoy();
+        if (inFront && decoyCooldown <= 0) apStartDecoy();
         const side = px * -fy + py * fx >= 0 ? 1 : -1;
         const spots = inFront ? [side, -side].map(k => [g.x - fy * k * 1.4, g.y + fx * k * 1.4]) : [[g.x - fx * reach, g.y - fy * reach]];
         for (const [x, y] of spots) {
@@ -8122,19 +8461,74 @@
         return null; // no room to get round it: keep running the route
       }
 
+      // Flanked: a guard sees us, and no route to a diamond (or the open exit) stays more than 1 tile from every guard that can shoot
+      function apNoWayOut() {
+        const live = guards.filter(g => !g.dead && (g.stunTimer || 0) <= 0);
+        if (!live.some(g => g.sees)) return false;
+        const shooters = live.filter(g => g.kind !== 'melee' && g.kind !== 'mb_melee' && hasShotLineOfSight(g.x, g.y, player.x, player.y));
+        const want = new Set(pickups.filter(p => !p.collected).map(p => p.y * COLS + p.x));
+        const toExit = !want.size && exitOpen();
+        if (!want.size && !toExit) return false;
+        const start = Math.floor(player.y) * COLS + Math.floor(player.x), from = new Map([[start, -1]]), queue = [start];
+        let bush = -1; // nearest other bush he can safely reach
+        for (let q = 0; q < queue.length; q++) {
+          const i = queue[q], x = i % COLS, y = (i - x) / COLS;
+          if (want.has(i) || (toExit && grid[i] === EXIT)) return false;
+          if (bush < 0 && i !== start && grid[i] === BUSH) bush = i;
+          for (const [ox, oy] of DIRS4) {
+            const nx = x + ox, ny = y + oy, j = ny * COLS + nx;
+            if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS || from.has(j) || !canPlayerOccupy(nx + 0.5, ny + 0.5, 0.26) || blockedByBig(nx + 0.5, ny + 0.5)) continue;
+            if (shooters.some(g => Math.hypot(g.x - nx - 0.5, g.y - ny - 0.5) <= 1)) continue;
+            from.set(j, i); queue.push(j);
+          }
+        }
+        const path = [];
+        for (let k = bush; k >= 0; k = from.get(k)) path.unshift([k % COLS, Math.floor(k / COLS)]);
+        return { path }; // empty path = no diamond and no bush: flanked
+      }
+
+      // In a bush, guards around, none has eyes on us: the safest place there is, so never break cover from here
+      function apHidden() {
+        if (!isPlayerInBush()) return false;
+        const live = guards.filter(g => !g.dead && (g.stunTimer || 0) <= 0);
+        if (!(alertTimer > 0 || live.some(g => (g.alertT || 0) > 0 || g.state === 'chase'))) return false;
+        return live.some(g => Math.hypot(g.x - player.x, g.y - player.y) < 7) &&
+          !live.some(g => g.sees || (g.windingUp && hasShotLineOfSight(g.x, g.y, player.x, player.y)));
+      }
+
       function apController(dt) {
         if (gameState !== 'playing') return { dx: 0, dy: 0 };
         apGadgets();
+        apTrackGuards();
         // going nowhere (pacing in the same area, or no diamond for a while): stop evading and push through
-        if (!ap.mark || ap.mark.t > simTime || Math.hypot(player.x - ap.mark.x, player.y - ap.mark.y) > 2.5) ap.mark = { x: player.x, y: player.y, t: simTime };
+        if (!ap.mark || ap.mark.t > simTime || Math.hypot(player.x - ap.mark.x, player.y - ap.mark.y) > 2) ap.mark = { x: player.x, y: player.y, t: simTime };
         if (!ap.gain || ap.gain.t > simTime || ap.gain.n !== collectedDiamonds) ap.gain = { n: collectedDiamonds, t: simTime };
-        // flanking starts: two guards on opposite sides, one of them onto us. Act before the gap closes
-        const near = guards.filter(g => !g.dead && (g.stunTimer || 0) <= 0 && Math.hypot(g.x - player.x, g.y - player.y) < 9);
-        const onto = g => g.sees || g.state === 'chase' || (g.alertT || 0) > 0;
-        const flanking = !ap.lay && !(ap.riskUntil > simTime && ap.riskUntil < simTime + 3) && near.some((a, i) => near.slice(i + 1).some(b =>
-          (a.x - player.x) * (b.x - player.x) + (a.y - player.y) * (b.y - player.y) < 0 && (onto(a) || onto(b))));
-        if (flanking || simTime - ap.mark.t > 4 || simTime - ap.gain.t > 20) { // patient: some guards camp the diamonds
+        if (ap.lay || ap.action === 'hiding') ap.gain.t += dt; // the no-diamond clock pauses while hiding
+        // targeted a lot: builds up while a guard is aiming with a clear shot, drains slowly otherwise
+        const aimedAt = guards.some(g => !g.dead && (g.stunTimer || 0) <= 0 && g.windingUp && hasShotLineOfSight(g.x, g.y, player.x, player.y));
+        ap.heat = Math.max(0, (ap.heat || 0) + (aimedAt ? dt : -dt * 0.4));
+        ap.hidT = isPlayerInBush() ? (ap.hidT || 0) + dt : 0;
+        if (ap.hidT < 30 && apHidden()) { // 30 s cap so a guard camping nearby can't freeze auto play
+          if (!ap.lay) ap.lay = { t: simTime, next: 0, path: [], min: 5, max: 8 };
+          ap.riskUntil = ap.heat = 0;
+        }
+        const pinned = ap.heat > 1.5 && !(ap.riskUntil > simTime && ap.riskUntil < simTime + 3);
+        if (pinned) { ap.heat = 0; if (!isPlayerInBush()) ap.lay = null; }
+        const trap = !ap.lay && !(ap.riskUntil > simTime && ap.riskUntil < simTime + 3) && apNoWayOut();
+        if (trap && trap.path.length) ap.lay = { t: simTime, next: simTime + 0.5, path: trap.path, min: 5, max: 8, flee: true };
+        const flanking = trap && !trap.path.length;
+        if (flanking) ap.hideUntil = 0;
+        if (pinned || flanking || (!ap.lay && simTime - ap.mark.t > 4) || (!ap.lay && simTime - ap.gain.t > 20)) { // patient: some guards camp the diamonds
           ap.riskUntil = simTime + 2.9; ap.mark.t = ap.gain.t = simTime; ap.next = 0; ap.hideUntil = 0;
+        }
+        // turning for a decoy: stand and rotate (no walking back), then release the clone and resume the route
+        if (ap.turn) {
+          playerFaceA = ap.turn.from + Math.min(Math.PI, (simTime - ap.turn.start) * AP_TURN_RATE);
+          if (simTime < ap.turn.until) return apDodge({ dx: 0, dy: 0 });
+          deployDecoy(ap.turn.angle);
+          ap.turn = null;
+          ap.headingT = undefined; // head off along the route directly, not in an arc from the turned heading
+          ap.next = 0; // replan the route from here
         }
         return apDodge(apMove(dt));
       }
@@ -8143,18 +8537,28 @@
       function apDanger(dx, dy) {
         const at = t => ({ x: player.x + dx * PLAYER_SPEED * t, y: player.y + dy * PLAYER_SPEED * t });
         let total = bullets.reduce((d, b) => {
-          for (let t = 0; t <= 0.9; t += 0.03) {
+          for (let t = 0; t <= 0.5; t += 0.03) {
             const p = at(t);
             if (Math.hypot(b.x + b.vx * t - p.x, b.y + b.vy * t - p.y) < 0.9) return d + 1 / (0.1 + t);
           }
           return d;
         }, 0);
-        const p = at(0.5);
-        const circle = (x, y, r) => { const d = Math.hypot(p.x - x, p.y - y); if (d < r) total += 6 + (r - d) * 4; };
+        const p = at(0.5); // only for the keep-your-distance check below
+        const path = [];
+        for (let t = 0; t <= 0.9; t += 0.03) path.push(at(t));
+        // same sampling as bullets: any touch costs 3, plus more the longer and deeper he stays inside (so getting out fast wins)
+        const sweep = depth => {
+          let hit = false, sum = 0;
+          for (const q of path) { const k = depth(q); if (k > 0) { hit = true; sum += 6 + k * 4; } }
+          if (hit) total += 3 + sum / path.length;
+        };
+        const circle = (x, y, r) => sweep(q => r - Math.hypot(q.x - x, q.y - y));
         const lane = (x, y, ang, len, half) => {
-          const c = Math.cos(ang), n = Math.sin(ang), px = p.x - x, py = p.y - y;
-          const k = Math.max(0, Math.min(len, px * c + py * n)), d = Math.hypot(px - c * k, py - n * k);
-          if (d < half) total += 6 + (half - d) * 4;
+          const c = Math.cos(ang), n = Math.sin(ang);
+          sweep(q => {
+            const px = q.x - x, py = q.y - y, k = Math.max(0, Math.min(len, px * c + py * n));
+            return half - Math.hypot(px - c * k, py - n * k);
+          });
         };
         for (const gr of grenades) circle(gr.x1, gr.y1, GRENADE_RADIUS + 0.3);
         for (const f of fx) if (f.kind === 'tracer' && f.color === '#ffb3b3') lane(f.x0, f.y0, Math.atan2(f.y1 - f.y0, f.x1 - f.x0), Math.hypot(f.x1 - f.x0, f.y1 - f.y0), SNIPER_HIT_R + 0.35);
@@ -8176,14 +8580,23 @@
         }
         return total;
       }
+      // extra risk for a direction that soon runs into a wall: the sooner the hit, the bigger the cost
+      function apWallCost(dx, dy) {
+        for (const k of [0.2, 0.4]) { // look-ahead: 0.4 tiles
+          const x = player.x + dx * k, y = player.y + dy * k;
+          if (!canPlayerOccupy(x, y, 0.26) || blockedByBig(x, y)) return 2 * (2 - k);
+        }
+        return 0;
+      }
       function apDodge(dir) {
         let best = apDanger(dir.dx, dir.dy), score = dir.dx * dir.dx + dir.dy * dir.dy, out = dir;
         if (best <= 0) return dir;
-        for (let i = 0; i <= 16; i++) { // 16 = stand still
-          const still = i === 16;
-          const dx = still ? 0 : Math.cos(i * Math.PI / 8), dy = still ? 0 : Math.sin(i * Math.PI / 8);
-          if (!still && !canPlayerOccupy(player.x + dx * 0.4, player.y + dy * 0.4, 0.26)) continue;
-          const r = apDanger(dx, dy), s = dx * dir.dx + dy * dir.dy;
+        best += apWallCost(dir.dx, dir.dy);
+        if (!score) best = Infinity; // already stopped and under threat: must move
+        for (let i = 0; i < 16; i++) { // moving directions only: dodging never stops
+          const dx = Math.cos(i * Math.PI / 8), dy = Math.sin(i * Math.PI / 8);
+          if (!canPlayerOccupy(player.x + dx * 0.4, player.y + dy * 0.4, 0.26)) continue;
+          const r = apDanger(dx, dy) + apWallCost(dx, dy), s = dx * dir.dx + dy * dir.dy;
           if (r - s * 0.05 < best - score * 0.05) { best = r; score = s; out = { dx, dy }; }
         }
         return out;
@@ -8210,45 +8623,130 @@
         }
         return null;
       }
+      // hiding in a bush with a guard close: send a decoy off, away from the desired path and not toward the guard, to lead it away
+      function apBushDecoy(lay) {
+        const g = guards.filter(o => !o.dead && (o.stunTimer || 0) <= 0 && Math.hypot(o.x - player.x, o.y - player.y) < 6)
+          .sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y))[0];
+        if (!g) return;
+        const toGuard = Math.atan2(g.y - player.y, g.x - player.x);
+        // where he wants to go next: a few tiles along the shortest route, guards ignored
+        const route = apPlan(true), next = route[Math.min(3, route.length - 1)];
+        const toWant = next ? Math.atan2(next[1] + 0.5 - player.y, next[0] + 0.5 - player.x) : null;
+        let best = null, bestScore = 0;
+        for (let i = 0; i < 16; i++) {
+          const a = i * Math.PI / 8;
+          if (Math.cos(a - toGuard) > 0) continue;
+          const away = toWant === null ? 0 : Math.cos(a - toWant);
+          if (away > 0) continue; // never lead guards toward his own route
+          let len = 0;
+          while (len < 8 && canPlayerOccupy(player.x + Math.cos(a) * (len + 0.5), player.y + Math.sin(a) * (len + 0.5), 0.25)) len += 0.5;
+          const score = len * (1 - away); // long run, pointing as far from the route as possible
+          if (len > 2 && score > bestScore) { bestScore = score; best = a; }
+        }
+        if (best === null) return;
+        lay.decoyed = true; // one decoy per hide
+        ap.turn = { from: best - Math.PI, angle: best, start: simTime, until: simTime + Math.PI / AP_TURN_RATE };
+      }
+
       function apLieLow(dt) {
         // too many guards around: a bush is mandatory, whatever else auto play was doing
         const crowd = guards.filter(g => !g.dead && (g.stunTimer || 0) <= 0 && Math.hypot(g.x - player.x, g.y - player.y) < 7).length >= 3 &&
           guards.some(g => !g.dead && ((g.alertT || 0) > 0 || g.state === 'chase')) && !guards.some(g => !g.dead && g.sees);
         if (crowd && !ap.lay && !(ap.bushCd > simTime && ap.bushCd < simTime + 16)) {
           const path = apFindBush();
-          if (path && path.length <= 4) ap.lay = { t: simTime, next: 0, path: [], min: 2, max: 8 };
+          if (path && path.length <= 7) ap.lay = { t: simTime, next: 0, path: [], min: 5, max: 8 };
         }
         // everyday hiding: guards are hunting nearby, none has eyes on us, and a bush is close
         if (!ap.lay && !(strikeCooldown <= 0.5 && guards.filter(g => !g.dead && (g.stunTimer || 0) <= 0 && Math.hypot(g.x - player.x, g.y - player.y) < 3).length === 1) && !(ap.bushCd > simTime && ap.bushCd < simTime + 16) && !(ap.riskUntil > simTime && ap.riskUntil < simTime + 3) &&
             !guards.some(g => !g.dead && g.sees) &&
             guards.some(g => !g.dead && (g.stunTimer || 0) <= 0 && (g.state === 'chase' || (g.alertT || 0) > 0) && Math.hypot(g.x - player.x, g.y - player.y) < 8)) {
           const path = apFindBush();
-          if (path && path.length <= 4) ap.lay = { t: simTime, next: 0, path: [], min: 2, max: 6 };
+          if (path && path.length <= 7) ap.lay = { t: simTime, next: 0, path: [], min: 5, max: 6 };
         }
         const lay = ap.lay;
         if (!lay) return null;
+        // a glimpse is not enough to leave: stay unless spotted for a while, or spotted while the bush is still far
+        const spotter = guards.some(g => !g.dead && (g.stunTimer || 0) <= 0 && g.sees);
+        lay.spotted = spotter ? (lay.spotted || 0) + dt : 0;
+        const end = lay.path[lay.path.length - 1];
+        const farOff = !isPlayerInBush() && (!end || Math.hypot(end[0] + 0.5 - player.x, end[1] + 0.5 - player.y) > 2.5);
+        const fleeing = lay.flee && !isPlayerInBush() && simTime - lay.t < 4; // running from a flank: being seen is expected
+        if (fleeing) lay.spotted = 0;
+        if (spotter && !fleeing && (farOff || lay.spotted > 0.6)) { ap.lay = null; ap.next = 0; ap.bushCd = simTime + 2; return null; }
         const age = simTime - lay.t;
-        const calm = guards.every(g => g.dead || (g.stunTimer || 0) > 0 || ((g.alertT || 0) <= 0 && g.state !== 'chase' && Math.hypot(g.x - player.x, g.y - player.y) > 5));
-        if (age < 0 || age > (lay.max || 12) || (age > (lay.min || 4) && calm)) { ap.lay = null; ap.next = 0; ap.bushCd = simTime + 8; return null; }
+        const calm = guards.every(g => g.dead || (g.stunTimer || 0) > 0 || ((g.alertT || 0) <= 0 && g.state !== 'chase' && Math.hypot(g.x - player.x, g.y - player.y) > 2.5));
+        // stay put for as long as anyone is alerted, chasing or searching, however long that takes
+        const hunting = alertTimer > 0 || guards.some(g => !g.dead && ((g.alertT || 0) > 0 || g.state === 'chase'));
+        if (age < 0 || (!hunting && (age > 10 || (age > (lay.min || 6) && calm)))) { ap.lay = null; ap.next = 0; ap.bushCd = simTime + 8; return null; }
         ap.mark = { x: player.x, y: player.y, t: simTime }; // waiting here is not being stuck
-        ap.gain = { n: collectedDiamonds, t: simTime };
         ap.riskUntil = 0;
-        if (simTime >= lay.next || simTime < lay.next - 1) {
+        // commit to the chosen bush: only replan if it is gone, occupied or a guard has moved next to it
+        const goal = lay.path[lay.path.length - 1];
+        const keepGoal = goal && grid[goal[1] * COLS + goal[0]] === BUSH && canPlayerOccupy(goal[0] + 0.5, goal[1] + 0.5, 0.26) &&
+          ((lay.flee && !isPlayerInBush()) || guards.every(g => g.dead || (g.stunTimer || 0) > 0 || Math.hypot(g.x - goal[0] - 0.5, g.y - goal[1] - 0.5) >= 1.8));
+        if (!keepGoal && (simTime >= lay.next || simTime < lay.next - 1)) {
           lay.next = simTime + 0.5;
           const path = apFindBush();
-          lay.path = path || apFindHide();
+          lay.path = path || [];
         }
         while (lay.path.length && Math.hypot(lay.path[0][0] + 0.5 - player.x, lay.path[0][1] + 0.5 - player.y) < 0.2) lay.path.shift();
+        // only ever sit still inside a bush: with no bush to run to, go back to normal play
+        if (!lay.path.length && !isPlayerInBush()) { ap.lay = null; ap.next = 0; ap.bushCd = simTime + 2; return null; }
         ap.action = lay.path.length ? 'running to bush' : 'waiting in hiding';
+        if (!lay.path.length && !lay.decoyed && decoyCooldown <= 0 && !ap.turn && !spotter) apBushDecoy(lay);
         if (!lay.path.length) return { dx: 0, dy: 0 };
         return apSmoothDir(lay.path[0][0] + 0.5 - player.x, lay.path[0][1] + 0.5 - player.y, dt);
+      }
+
+      // ---- Predict and wait: look ~1.2 s ahead at where guards will be, and hold still if stepping on would get the bot seen ----
+      const AP_LOOK = 1.2, AP_MAX_WAIT = 3; // seconds looked ahead; longest single wait
+      // walk a distance along a tile path from (x, y); returns the point reached and the heading there
+      function apAlong(x, y, path, dist, a) {
+        for (const [tx, ty] of path || []) {
+          const dx = tx + 0.5 - x, dy = ty + 0.5 - y, len = Math.hypot(dx, dy);
+          if (len < 0.01) continue;
+          a = Math.atan2(dy, dx);
+          if (dist <= len) return { x: x + dx * dist / len, y: y + dy * dist / len, a };
+          dist -= len; x = tx + 0.5; y = ty + 0.5;
+        }
+        return { x, y, a };
+      }
+      // measure each guard's real speed from how far it moved
+      function apTrackGuards() {
+        for (const g of guards) {
+          const q = g.apPrev;
+          if (!q || q.t > simTime) { g.apPrev = { x: g.x, y: g.y, t: simTime }; g.apSpeed = 0; }
+          else if (simTime - q.t >= 0.15) { g.apSpeed = Math.hypot(g.x - q.x, g.y - q.y) / (simTime - q.t); g.apPrev = { x: g.x, y: g.y, t: simTime }; }
+        }
+      }
+      // would any guard see the bot in the next AP_LOOK seconds, if it walks its route (moving) or stays put?
+      function apPredictSeen(moving) {
+        for (let t = 0.3; t <= AP_LOOK + 0.001; t += 0.3) {
+          const me = moving ? apAlong(player.x, player.y, ap.path, PLAYER_SPEED * t, 0) : player;
+          for (const g of guards) {
+            if (g.dead || (g.stunTimer || 0) > 0) continue;
+            const at = apAlong(g.x, g.y, g.path, (g.apSpeed || 0) * t, g.facing);
+            const sight = (g.sight || SIGHT_RANGE) + 0.5;
+            if (Math.hypot(at.x - me.x, at.y - me.y) > sight) continue;
+            const ghost = Object.assign(Object.create(g), { x: at.x, y: at.y, facing: (g.apSpeed || 0) > 0.1 ? at.a : g.facing });
+            if (inVisionCone(ghost, me.x, me.y) && hasLineOfSight(at.x, at.y, me.x, me.y)) return true;
+          }
+        }
+        return false;
+      }
+      function apShouldWait(dt) {
+        if (ap.noWaitUntil > simTime && ap.noWaitUntil < simTime + 2.5) return false; // just waited the maximum: go
+        if (!apPredictSeen(true) || apPredictSeen(false)) { ap.waited = 0; return false; } // safe to go, or waiting is no safer
+        ap.waited = (ap.waited || 0) + dt;
+        if (ap.waited > AP_MAX_WAIT) { ap.waited = 0; ap.noWaitUntil = simTime + 2; return false; }
+        return true;
       }
 
       function apMove(dt) {
         ap.charging = false;
         if (gameState !== 'playing') return { dx: 0, dy: 0 };
         if (bench.active && simTime > AUTO_TEST_MAX_SIM_TIME) { finalizeBenchRun('timeout'); return { dx: 0, dy: 0 }; }
-        const lying = apLieLow(dt);
+        const lying = ap.riskUntil > simTime && ap.riskUntil < simTime + 3 ? null : apLieLow(dt);
         if (lying) return lying;
         const grab = apGrab();
         if (grab) return grab;
@@ -8279,6 +8777,7 @@
           const vx = ap.path[0][0] + 0.5 - player.x, vy = ap.path[0][1] + 0.5 - player.y;
           if (Math.hypot(vx, vy) > 0.05) dir = apSmoothDir(vx, vy, dt);
         }
+        if (!risking && (dir.dx || dir.dy) && apShouldWait(dt)) { ap.action = 'predicting, waiting'; return { dx: 0, dy: 0 }; }
         return dir;
       }
       // Plain collision movement: each axis is tested on its own, so the player stops when it hits a wall.
@@ -8292,6 +8791,16 @@
         if (!dx && !dy) return;
         if (dx) { if (free(player.x + dx, player.y)) player.x += dx; else player.vx = 0; }
         if (dy) { if (free(player.x, player.y + dy)) player.y += dy; else player.vy = 0; }
+        if (!autoPlay) return;
+        // bot snagged on a hallway corner: slide into the middle of the lane, if the way ahead is open from there
+        const slide = PLAYER_SPEED * dt, cx = Math.floor(player.x) + 0.5, cy = Math.floor(player.y) + 0.5;
+        if (dx && !player.vx && free(player.x + dx, cy)) {
+          const y = player.y + Math.max(-slide, Math.min(slide, cy - player.y));
+          if (free(player.x, y)) player.y = y;
+        } else if (dy && !player.vy && free(cx, player.y + dy)) {
+          const x = player.x + Math.max(-slide, Math.min(slide, cx - player.x));
+          if (free(x, player.y)) player.x = x;
+        }
       }
 
       function updatePlayer(dt) {
@@ -8343,7 +8852,7 @@
         if (inBounds(pgx, pgy) && grid[idx(pgx, pgy)] === HOLE) {
           gameState = 'lost';
           if (!bench.active) sfx.lose();
-          deathCause = 'Pit / Rơi hố'; setStatus('Fell into a pit! Press R to try again.');
+          deathBy = null; deathCause = 'Pit / Rơi hố'; setStatus('Fell into a pit! Press R to try again.');
         }
       }
 
@@ -8382,11 +8891,13 @@
           let steps = 0;
           while (steps < AUTO_TEST_BATCH_STEPS && bench.active) {
             stepSimulation(batchDt);
+            recordDeathTrace();
             steps++;
             if (gameState === 'won') finalizeBenchRun('won');
             else if (gameState === 'lost') finalizeBenchRun('lost');
-            if ((performance.now() - frameStart) >= AUTO_TEST_FRAME_BUDGET_MS) break;
+            if ((performance.now() - frameStart) >= autoBudget) break;
           }
+          throttleAutoTest(frameStart, steps);
           return;
         }
 
@@ -8414,8 +8925,9 @@
             while (steps < AUTO_TEST_BATCH_STEPS && gameState === 'playing') {
               stepSimulation(batchDt);
               steps++;
-              if ((performance.now() - frameStart) >= AUTO_TEST_FRAME_BUDGET_MS) break;
+              if ((performance.now() - frameStart) >= autoBudget) break;
             }
+            throttleAutoTest(frameStart, steps);
           } else {
             stepSimulation(dt);
           }
@@ -8450,7 +8962,12 @@
         updateTeamTactics(dt);
         updateAlertTeam();
         tryAutoBackstab(); // auto-stab: walking up behind a guard stabs it
-        for (const g of guards) updateGuard(g, dt);
+        for (const g of guards) {
+          const nb = bullets.length, ng = grenades.length;
+          actingGuard = g; updateGuard(g, dt); actingGuard = null;
+          for (let i = nb; i < bullets.length; i++) bullets[i].by = g;
+          for (let i = ng; i < grenades.length; i++) grenades[i].by = g;
+        }
         separateGuards();
         updateDoors();
 
@@ -8510,7 +9027,7 @@
               gameState = 'lost';
               playerPopped = true;
               if (!bench.active) sfx.lose();
-              deathCause = 'Boss charge / Boss lao vào'; setStatus('Run down by the Iron Reaper! Press R to try again.');
+              deathBy = g; deathCause = 'Boss charge / Boss lao vào'; setStatus('Run down by the Iron Reaper! Press R to try again.');
               return;
             }
             if (g.dashT <= 0) { g.dashT = 0; g.slashRecover = MELEE_RECOVER; }
@@ -8522,24 +9039,42 @@
             continue;
           }
           if (g.slashT > 0) {
-            turnToward(g.kind === 'mb_melee' ? 2.0 : MELEE_TURN); // slow turn while the swing is charged
+            g.facing = g.lockF; // no turning mid-swing
             g.slashT -= dt;
             if (g.slashT <= 0) {
               g.slashT = 0;
               g.slashRecover = MELEE_RECOVER;
               fx.push({ kind: 'shock', x: g.x + Math.cos(g.facing) * 0.6, y: g.y + Math.sin(g.facing) * 0.6, t: 0, dur: 0.2 });
-              if (md < MELEE_SLASH_REACH && hasLineOfSight(g.x, g.y, player.x, player.y)) {
+              if (md < MELEE_SLASH_REACH && Math.cos(toP - g.facing) > Math.cos(1) && hasLineOfSight(g.x, g.y, player.x, player.y)) {
                 gameState = 'lost';
                 playerPopped = true;
                 if (!bench.active) sfx.lose();
-                deathCause = 'Melee / Cận chiến'; setStatus('Slashed by a melee guard! Press R to try again.');
+                deathBy = g; deathCause = 'Melee / Cận chiến'; setStatus('Slashed by a melee guard! Press R to try again.');
                 return;
               }
             }
-          } else if (!(g.slashRecover > 0) && (g.state === 'chase' || g.sees) && hasLineOfSight(g.x, g.y, player.x, player.y)) {
+          } else if (g.slashRecover > 0) { // on cooldown: pathfind away from the player, keeping them in view
+            // pick the farthest reachable spot on the far side of the player (checked by pathfinding, so it routes around walls)
+            const awayA = toP + Math.PI;
+            let fx = null, fy = null;
+            for (const dist of [6, 4, 2.5]) {
+              for (const off of [0, 0.5, -0.5, 1.0, -1.0]) {
+                const a = awayA + off, tx = g.x + Math.cos(a) * dist, ty = g.y + Math.sin(a) * dist;
+                if (isGuardWalkable(Math.floor(tx), Math.floor(ty))) { fx = tx; fy = ty; break; }
+              }
+              if (fx !== null) break;
+            }
+            if (fx !== null) directorSteer(g, fx, fy, CHASE_SPEED * 0.8 * (g.speedMul || 1), dt, true);
+            else { // cornered: back straight off if there is any room
+              const step = CHASE_SPEED * 0.8 * dt;
+              const c = Math.cos(awayA), sn = Math.sin(awayA);
+              if (isGuardWalkable(Math.floor(g.x + c * (step + 0.35)), Math.floor(g.y + sn * (step + 0.35)))) { g.x += c * step; g.y += sn * step; }
+            }
+            turnToward(MELEE_TURN); // eyes stay on the player while retreating (turns slowly)
+          } else if ((g.state === 'chase' || g.sees) && hasLineOfSight(g.x, g.y, player.x, player.y)) {
             if (md < MELEE_TRIGGER) {
               g.slashT = g.kind === 'mb_melee' ? BOSS_SWING_WINDUP : MELEE_WINDUP;
-              g.facing = toP; // aim locks for the whole charge
+              g.facing = g.lockF = toP; // aim locks for the whole charge
               if (!bench.active) sfx.slash();
             } else if (g.kind === 'mb_melee' && md < BOSS_CHARGE_RANGE && !(g.chargeCd > 0)) {
               g.chargeT = BOSS_CHARGE_WINDUP;
@@ -8589,7 +9124,7 @@
             gameState = 'lost';
             playerPopped = true;
             if (!bench.active) sfx.lose();
-            deathCause = 'Shot / Trúng đạn'; setStatus('Shot by a guard! Press R to try again.');
+            deathBy = b.by; deathCause = 'Shot / Trúng đạn'; setStatus('Shot by a guard! Press R to try again.');
             return;
           }
         }
@@ -8864,21 +9399,21 @@
       }
       // Guess map: two global fields. Neutral (blue) = where an unnoticed guard search expects the player;
       // Alerted (red) = where the player runs after a sighting. Each is normalised to its own peak.
-      function paintGuessField(field, rgb, strength) {
+      function paintGuessField(field, rgb, strength, skip) {
         let maxVal = 0;
         for (let i = 0; i < field.length; i++) if (field[i] > maxVal) maxVal = field[i];
         if (maxVal <= 0) return;
         for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
           const v = field[idx(x, y)];
-          if (v <= 0) continue;
-          ctx.fillStyle = `rgba(${rgb}, ${(strength * v) / maxVal})`;
+          if (v <= 0 || (skip && skip[idx(x, y)] > 0)) continue;
+          ctx.fillStyle = `rgba(${rgb}, ${strength * Math.sqrt(v / maxVal)})`;
           ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
         }
       }
       function drawGuessFields() {
         const live = simOn();
-        paintGuessField(live ? baseProb : hideScore, '90, 170, 255', 0.5);
         const alerted = live && guards.some(g => !g.dead && g.alertT > 0) && alertGuess.length === COLS * ROWS;
+        paintGuessField(live ? baseProb : hideScore, '90, 170, 255', 0.5, alerted ? alertGuess : null);
         if (alerted) paintGuessField(alertGuess, '255, 70, 50', 0.6);
       }
       // Show guess map: always in the editor (incl. editor play); in campaign / free play only with the code.
@@ -9318,6 +9853,17 @@
         drawDirectorLayer();
 
         for (const b of bullets) {
+          if (b.tail && b.tail.length && !lowQ) { // one tapered stroke from recent positions to the bullet
+            const pts = b.tail.concat([[b.x, b.y]]), rad = TILE * (b.r || 0.16);
+            ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = b.color || '#ff9a7a';
+            for (let k = 1; k < pts.length; k++) {
+              const f = k / (pts.length - 1);
+              ctx.globalAlpha = 0.6 * f * f;
+              ctx.lineWidth = rad * 2 * (0.2 + 0.8 * f);
+              ctx.beginPath(); ctx.moveTo(pts[k - 1][0] * TILE, pts[k - 1][1] * TILE); ctx.lineTo(pts[k][0] * TILE, pts[k][1] * TILE); ctx.stroke();
+            }
+            ctx.restore();
+          }
           ctx.save();
           ctx.fillStyle = b.color || '#ff5a5f';
           ctx.shadowColor = b.color || '#ff5a5f';
@@ -9559,6 +10105,7 @@
         simTime = 0;
         collectedCount = 0;
         gameState = 'playing';
+        ap.turn = null;
         ap.path = []; ap.timer = 0; ap.wait = 0; ap.goal = null; ap.goalCell = null; ap.hide = -1; ap.action = ''; ap.restart = 1.6;
         ap.lastPos = { x: player.x, y: player.y }; ap.stuckAcc = 0; ap.blacklist.clear();
         ap.anchor = null; ap.stallT = 0; ap.risk = 0;
@@ -9809,7 +10356,7 @@
   }
   return { levels: bgLevels, findPath: bgPath, smooth: bgSmooth, route: bgRoute, bush: BUSH, gem: COLOR_PICKUP, bulletSpeed: BULLET_SPEED, chaseSpeed: CHASE_SPEED,
     open: (grid, x, y) => x >= 0 && y >= 0 && x < BG_COLS && y < BG_ROWS && grid[y * BG_COLS + x] !== WALL && grid[y * BG_COLS + x] !== HOLE && grid[y * BG_COLS + x] !== GLASS,
-    cols: BG_COLS, rows: BG_ROWS, tile: TILE, player: COLOR_PLAYER };
+    cols: BG_COLS, rows: BG_ROWS, tile: TILE, player: COLOR_PLAYER, wall: WALL, glass: GLASS };
       };
       // menu guards are drawn with the in-game cone (same FOV, sight and wall clipping), body and weapon
       function drawMenuGuard(c, g, level) {
@@ -10040,7 +10587,7 @@
       let _bushPrevP = -1, _bushStepT = 0;
       function scanFx3() { // enter/leave bush, rustle while moving through it, doors opening/closing
         if (!simOn() || gameState !== 'playing') { _bushPrevP = -1; doorWasOpen.fill(0); return; }
-        if (bench.active || (autoPlay && campaign.active && campaign.auto)) return;
+        if (bench.active || (autoPlay && campaign.active && campaign.fast)) return;
         const now = performance.now();
         const pgx = Math.floor(player.x), pgy = Math.floor(player.y);
         const pi = inBounds(pgx, pgy) && grid[idx(pgx, pgy)] === BUSH ? idx(pgx, pgy) : -1;
@@ -10327,6 +10874,8 @@
         if (nextMode === 'edit') { campaign.active = false; freePlay = false; }
         editTest = nextMode === 'play' && mode === 'edit';
         mode = nextMode;
+        bench.active = false; // leaving or re-entering a mode ends the auto test, so music returns
+        setPaused(false);
         btnPlay.classList.toggle('active', mode === 'play');
         btnEdit.classList.toggle('active', mode === 'edit');
         palette.classList.toggle('hidden', mode !== 'edit');
@@ -10364,7 +10913,7 @@
       // =========================================================================
       // Event Listeners
       // =========================================================================
-      chkAuto.addEventListener('change', () => { autoPlay = mode === 'edit' && chkAuto.checked; if (autoPlay) resetRun(); });
+      chkAuto.addEventListener('change', () => { if (!chkAuto.checked) bench.active = false; autoPlay = mode === 'edit' && chkAuto.checked; if (autoPlay) resetRun(); });
       btnAutoTest.addEventListener('click', () => {
         if (mode !== 'edit') setMode('edit');
         const panel = document.getElementById('autoTestStats');
@@ -10376,7 +10925,7 @@
         chkAuto.checked = true;
         previewDirty = true;
         generateSmartMap({ silent: true, cols: COLS, rows: ROWS });
-        setStatus(`Auto-test ${bench.runs}/∞ — infinite batch simulation running...`);
+        setStatus(`Auto test bot ${bench.runs}/∞ — infinite batch simulation running...`);
       });
       btnSound.addEventListener('click', () => {
         soundEnabled = !soundEnabled;
@@ -10664,9 +11213,13 @@
           HeistGen.STYLE_NAMES.forEach(k => addOpt(styleSel, k, k));
           addOpt(envSel, 'random', 'Random');
           HeistGen.ENV_NAMES.forEach(k => addOpt(envSel, k, k));
-          const mkList = (title, sel, descs, randomText) => {
+          const MAP_VN = {"random": ["Ngẫu nhiên", ""], "balanced": ["Cân bằng", "Tường, kính và phòng chia đều. Bố cục an toàn, dễ chơi."], "open": ["Thoáng", "Hành lang dài, tầm nhìn rộng. Ít tường trong, dễ bị phát hiện hơn."], "tight": ["Chật hẹp", "Nhiều phòng nhỏ và hành lang sát nhau. Tầm nhìn ngắn, nhiều góc."], "grand": ["Rộng lớn", "Khoảng trống lớn với sảnh dài. Như một dinh thự."], "fortress": ["Pháo đài", "Phòng lồng nhau dày đặc, ít kính. Khó nhìn vào và khó tiếp cận."], "cover": ["Nhiều chỗ nấp", "Nhiều tường bên trong để ẩn nấp. Hợp để lén đi."], "empty": ["Trống trải", "Ít tường trong. Chủ yếu là sàn trống và sảnh ngắn."], "windows": ["Cửa kính", "Rất nhiều kính. Phần lớn bản đồ nhìn xuyên được."], "chaos": ["Hỗn loạn", "Tường, kính, hố và bụi cây rải lẫn lộn. Khó đoán."], "rubble": ["Gạch vụn", "Tường vỡ rải khắp sàn, chặn đường ở những chỗ lạ."], "pitted": ["Lỗ chỗ", "Hố rải khắp sàn. Cẩn thận bước chân."], "overgrown": ["Um tùm", "Bụi cây mọc khắp nơi. Dễ nấp, đường đi chậm hơn."], "shattered": ["Vỡ nát", "Kính vỡ và các mảng sàn bị mất."], "scramble": ["Xáo trộn", "Lối ra mở và đóng lẫn lộn. Khó đoán đường."], "boulevard": ["Đại lộ", "Đường thẳng dài. Rất trực diện, dễ nhìn đường."], "narrow": ["Ngõ hẹp", "Hành lang rộng một ô. Buộc phải đi đường chật."], "arena": ["Đấu trường", "Một khoảng giữa rộng với vài bức tường. Rất nhiều đất trống."], "gallery": ["Phòng trưng bày", "Nhiều tường kính và sảnh dài. Nhiều đường ngắm."], "hive": ["Tổ ong", "Nhiều ô nhỏ nối nhau. Dày đặc như mê cung."], "standard": ["Tiêu chuẩn", "Mặc định. Bụi cây dọc rìa, tường thường và một ít kính."], "lab": ["Phòng thí nghiệm", "Nhiều cụm bụi nhỏ rải khắp sàn."], "ceiling": ["Hở tường ngoài", "Tường ngoài là hố hở. Chỉ phòng bên trong còn tường."], "uniform": ["Mê cung đều", "Mê cung hành lang, không có phòng."], "office": ["Văn phòng", "Tường ngoài và vách ngăn bằng kính."], "bunker": ["Hầm trú ẩn", "Tường đặc, rất ít bụi cây."], "ruins": ["Phế tích", "Bụi cây, vài bức tường sập thành hố."], "jungle": ["Rừng rậm", "Cụm bụi dày rải khắp sàn."], "greenhouse": ["Nhà kính", "Tường kính, xen giữa là cụm bụi."], "warehouse": ["Nhà kho", "Không có bụi. Thêm khối che chắn."], "sinkhole": ["Hố sụt", "Hầu hết tường ngoài sập thành hố."], "garden": ["Khu vườn", "Cụm bụi với lối đi trống ở giữa."], "glassmaze": ["Mê cung kính", "Mê cung tường kính."], "voidmaze": ["Mê cung hư không", "Mê cung có tường ngoài là hố."], "hedge": ["Mê cung cây", "Mê cung viền bụi cây dày."], "prison": ["Nhà tù", "Mê cung tường đặc, không có bụi."], "museum": ["Bảo tàng", "Khối kính bên trong, thêm chỗ che, ít bụi."], "void": ["Hư không", "Tường mở thành hố. Khối bên trong cũng là hố."], "swamp": ["Đầm lầy", "Cụm bụi và gạch vụn rải rác."], "crystal": ["Pha lê", "Kính khắp nơi, kèm ít gạch vụn."], "construction": ["Công trường", "Ít gạch vụn và thêm khối che chắn."], "library": ["Thư viện", "Khối đặc bên trong, thêm chỗ che, không có bụi."], "quarry": ["Mỏ đá", "Gạch vụn, cùng các mảng tường và hố rải rác."], "orchard": ["Vườn cây", "Các cặp bụi cách đều và mảng bụi rải rác."], "icehouse": ["Nhà băng", "Mê cung kính, rải thêm kính và mảng sàn."], "sewer": ["Cống ngầm", "Mê cung tường đặc với hố rải rác."], "graveyard": ["Nghĩa địa", "Điểm đầu và lối ra ngẫu nhiên, gạch vụn, tường và bụi rải rác."], "catacombs": ["Hầm mộ", "Mê cung không bụi, tường và mảng sàn rải rác."], "hangar": ["Nhà chứa máy bay", "Tường đặc, không bụi, ít khối che."], "volcano": ["Núi lửa", "Không bụi. Gạch vụn và hố rải rác."], "arctic": ["Bắc cực", "Tường kính, ít bụi, kính và hố rải rác."], "mall": ["Trung tâm mua sắm", "Tường kính, bụi nằm xa rìa, thêm chỗ che."], "pitfall": ["Bẫy hố", "Điểm đầu và lối ra ngẫu nhiên, sàn đầy hố."], "pitmaze": ["Mê cung hố", "Mê cung có điểm đầu, lối ra ngẫu nhiên và hố rải rác."], "meadow": ["Đồng cỏ", "Bụi cây và rất nhiều mảng bụi rải rác."], "shards": ["Mảnh kính", "Tường kính, kính rải trên sàn."], "rockfall": ["Đá lở", "Rất nhiều tường rải khắp sàn."], "breach": ["Đột phá", "Điểm đầu và lối ra ngẫu nhiên, có mảng sàn và ít tường."], "wasteland": ["Đất hoang", "Điểm đầu và lối ra ngẫu nhiên, nhiều gạch vụn, tường, hố và bụi rải rác."]}; // Vietnamese [name, description] shown under the English
+          const biEls = []; // [element, English, Vietnamese]
+          const bi = (el, en, vi) => { biEls.push([el, en, vi || en]); el.textContent = lang === 'vi' ? vi || en : en; };
+          const refreshOptLang = () => biEls.forEach(([el, en, vi]) => { el.textContent = lang === 'vi' ? vi : en; });
+          const mkList = (title, sel, descs, randomText, randomVn) => {
             const wrap = document.createElement('div'); wrap.style.cssText = 'display:flex;flex-direction:column;gap:3px;width:100%;';
-            const head = document.createElement('div'); head.textContent = title; head.style.cssText = 'font-size:9px;color:#9fb0cf;letter-spacing:.06em;text-align:left;';
+            const head = document.createElement('div'); bi(head, title[0], title[1]); head.style.cssText = 'font-size:9px;color:#9fb0cf;letter-spacing:.06em;text-align:left;';
             const list = document.createElement('div');
             list.style.cssText = 'display:flex;flex-direction:column;gap:3px;width:100%;box-sizing:border-box;max-height:150px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:3px;background:#0d121c;border:1px solid #34405c;border-radius:8px;';
             const rows = [];
@@ -10674,8 +11227,8 @@
             [['random', 'Random', randomText], ...sel.options.length ? [...Array.from(sel.options).slice(1).map(o => [o.value, o.value, descs[o.value] || ''])] : []].forEach(([v, name, d]) => {
               const r = document.createElement('button'); r.type = 'button'; r.dataset.v = v;
               r.style.cssText = 'display:block;width:100%;text-align:left;padding:5px 7px;border-radius:6px;border:1px solid transparent;background:transparent;color:#dfe8ff;cursor:pointer;min-height:34px;';
-              const n = document.createElement('div'); n.textContent = name; n.style.cssText = 'font-size:12px;font-weight:700;';
-              const t = document.createElement('div'); t.textContent = d; t.style.cssText = 'font-size:10.5px;line-height:1.3;color:#9fb0cf;';
+              const n = document.createElement('div'); const vn = MAP_VN[v]; bi(n, name, vn && vn[0]); n.style.cssText = 'font-size:12px;font-weight:700;';
+              const t = document.createElement('div'); bi(t, d, v === 'random' ? randomVn : vn && vn[1]); t.style.cssText = 'font-size:10.5px;line-height:1.3;color:#9fb0cf;';
               r.append(n, t);
               r.addEventListener('click', () => { sel.value = v; sel.dispatchEvent(new Event('change')); paint(); });
               rows.push(r); list.appendChild(r);
@@ -10683,23 +11236,24 @@
             sel.addEventListener('change', paint); paint();
             wrap.append(head, list); return wrap;
           };
-          const styleList = mkList('STYLE', styleSel, HeistGen.STYLE_DESC, 'Picks a style at random each time.');
-          const envList = mkList('ENVIRONMENT', envSel, HeistGen.ENV_DESC, 'Picks an environment at random each time.');
-          box.append(lbl('SIZE (cols x rows)'), sizeIn, styleList, envList, styleSel, envSel);
+          const styleList = mkList(['STYLE', 'KIỂU'], styleSel, HeistGen.STYLE_DESC, 'Picks a style at random each time.', 'Mỗi lần chọn ngẫu nhiên một kiểu.');
+          const envList = mkList(['ENVIRONMENT', 'MÔI TRƯỜNG'], envSel, HeistGen.ENV_DESC, 'Picks an environment at random each time.', 'Mỗi lần chọn ngẫu nhiên một môi trường.');
+          const sizeLbl = lbl(''); bi(sizeLbl, 'SIZE (cols x rows)', 'KÍCH THƯỚC (cột x hàng)');
+          box.append(sizeLbl, sizeIn, styleList, envList, styleSel, envSel);
           // The side column is only ~78px wide, so the options live in a centered panel opened from a button there
           const panel = document.createElement('div');
           panel.style.cssText = 'display:none;position:fixed;inset:0;z-index:70;background:rgba(5,8,14,.8);align-items:center;justify-content:center;padding:12px;';
           const card = document.createElement('div');
           card.style.cssText = 'width:100%;max-width:360px;max-height:92dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#141b29;border:1px solid #3b4a72;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;';
-          const ttl = document.createElement('strong'); ttl.textContent = 'Map options'; ttl.style.cssText = 'color:#ffe3a0;letter-spacing:.08em;';
-          const done = document.createElement('button'); done.type = 'button'; done.textContent = 'Done';
+          const ttl = document.createElement('strong'); bi(ttl, 'Map options', 'Tùy chọn bản đồ'); ttl.style.cssText = 'color:#ffe3a0;letter-spacing:.08em;';
+          const done = document.createElement('button'); done.type = 'button'; bi(done, 'Done', 'Xong');
           done.style.cssText = 'min-height:36px;padding:4px 12px;border-radius:8px;font-size:12px;font-weight:600;background:#255946;border:1px solid #3da37d;color:#d9fff0;align-self:flex-end;';
           card.append(ttl, box, done);
           panel.appendChild(card); document.body.appendChild(panel);
           const optBtn = document.createElement('button'); optBtn.type = 'button'; optBtn.textContent = 'Map options';
           const refreshOptBtn = () => { optBtn.title = 'Style: ' + styleSel.value + ' · Environment: ' + envSel.value; };
           styleSel.addEventListener('change', refreshOptBtn); envSel.addEventListener('change', refreshOptBtn); refreshOptBtn();
-          optBtn.addEventListener('click', () => { panel.style.display = 'flex'; });
+          optBtn.addEventListener('click', () => { refreshOptLang(); panel.style.display = 'flex'; });
           done.addEventListener('click', () => { panel.style.display = 'none'; });
           panel.addEventListener('pointerdown', e => { if (e.target === panel) panel.style.display = 'none'; });
           panel.addEventListener('keydown', e => e.stopPropagation());
@@ -10821,7 +11375,7 @@
       }
       function fxConfetti(tx, ty, n) {
         const now = performance.now(), cols = ['#ffd426', '#ff4fd8', '#66d9ff', '#7dffa8', '#ffffff', '#ff8a5c'];
-        for (let i = 0; i < n; i++) fxParts.push({ kind: 'conf', x: tx * TILE, y: ty * TILE, vx: (Math.random() - 0.5) * TILE * 9, vy: -TILE * (4 + Math.random() * 6), grav: TILE * 14, drag: 1.1, t0: now, life: 1.3 + Math.random() * 0.9, r: 2.5 + Math.random() * 2, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 14, flip: 8 + Math.random() * 8, color: cols[i % cols.length] });
+        for (let i = 0; i < n; i++) fxParts.push({ kind: 'conf', x: tx * TILE, y: ty * TILE, vx: (Math.random() - 0.5) * TILE * 9, vy: -TILE * (4 + Math.random() * 6), grav: TILE * 2.4, drag: 1.1, t0: now, life: 1.3 + Math.random() * 0.9, r: 2.5 + Math.random() * 2, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 14, flip: 8 + Math.random() * 8, color: cols[i % cols.length] });
       }
       let screenFlash = null;
       function fxFlashScreen(rgb, a, dur) { screenFlash = { rgb, a, t0: performance.now(), dur: dur * 1000 }; }
@@ -10893,7 +11447,8 @@
           if (p.txt) { ctx.globalAlpha = 1 - k; ctx.fillStyle = p.color; ctx.font = '800 20px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(p.txt, p.x + p.vx * age, p.y + p.vy * age); continue; }
           if (p.flash) { ctx.globalAlpha = 1; glowAt(p.x, p.y, TILE * (1.3 - k * 0.8), '255,225,160', 0.85 * (1 - k)); continue; }
           const d = p.drag || 0, f = d > 0 ? (1 - Math.exp(-d * age)) / d : age;
-          const x = p.x + p.vx * f, y = p.y + p.vy * f + 0.5 * (p.grav || 0) * age * age;
+          const gv = p.grav || 0;
+          const x = p.x + p.vx * f, y = p.y + p.vy * f + (d > 0 && gv ? gv * (age - f) / d : 0.5 * gv * age * age); // drag-consistent: pieces settle to a slow fall
           ctx.globalCompositeOperation = p.add ? 'lighter' : 'source-over';
           switch (p.kind) {
             case 'ring': {
@@ -10941,7 +11496,7 @@
         ctx.restore();
       }
       function drawBulletGlow() {
-        if (autoPlay && campaign.active && campaign.auto) return;
+        if (autoPlay && campaign.active && campaign.fast) return;
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
         for (const b of bullets) {
           glowAt(b.x * TILE, b.y * TILE, TILE * 0.75, hexRgb(b.color), 0.5);
@@ -10964,7 +11519,7 @@
       }
       function scanFx() { // new bullets -> muzzle flash + smoke; moving bullets -> short trail; fresh stuns -> burst
         const now = performance.now();
-        const fast = autoPlay && campaign.active && campaign.auto;
+        const fast = autoPlay && campaign.active && campaign.fast; // only the FAST option skips effects
         for (const b of bullets) {
           if (fast) { b.fx = 1; continue; }
           if (!b.fx) {
@@ -10977,7 +11532,7 @@
               fxParts.push({ x: b.x * TILE, y: b.y * TILE, vx: Math.cos(aa) * sp, vy: Math.sin(aa) * sp, t0: now, life: 0.35, color: '#c9ccd8', r: 2, dust: true, a: 0.4 });
             }
           }
-          if (!lowQ && now - (b.trT || 0) > 28) { b.trT = now; fxParts.push({ x: b.x * TILE, y: b.y * TILE, vx: 0, vy: 0, t0: now, life: 0.28, color: b.color || '#ff9a7a', r: 2.6, a: 0.55, add: true }); }
+          if (!lowQ) { const tl = b.tail || (b.tail = []); tl.push([b.x, b.y]); if (tl.length > 10) tl.shift(); } // history for the continuous trail
         }
         if (strikeFlashPos && strikeFlashTimer > 0.12 && _strikePos !== strikeFlashPos) { _strikePos = strikeFlashPos; if (!fast) strikeFx(strikeFlashPos.x, strikeFlashPos.y); }
         for (const g of guards) {
@@ -10990,7 +11545,7 @@
       const addShake = m => { shakeMag = Math.max(shakeMag, m); };
       function scanFx2() {
         const now = performance.now();
-        const fast = autoPlay && campaign.active && campaign.auto;
+        const fast = autoPlay && campaign.active && campaign.fast; // only the FAST option skips effects
         for (const g of guards) {
           if (g.dead) continue;
           if (g.state === 'chase' && !g.chFx) { g.chFx = 1; if (!fast) fxParts.push({ x: g.x * TILE, y: g.y * TILE - TILE * 0.6, vx: 0, vy: -16, t0: now, life: 0.8, color: '#ff5a5f', txt: '!' }); if (!fast) fxRing(g.x, g.y, '#ff5a5f', 0.3, 1.7, 0.45, 2.2); }
@@ -10999,7 +11554,7 @@
         for (const b of bullets) if (!b.shk) { b.shk = 1; if (!fast) addShake(1.4); }
         if (gameState === 'lost' && !_lostFx) { _lostFx = 1; addShake(9); spawnBurst(player.x, player.y, '#ff5a5f', 26, 3, 0.7); fxRing(player.x, player.y, '#ff5a5f', 0.3, 3.2, 0.7, 4); fxSparks(player.x, player.y, '#ffb0a0', 18, 9, 0.6); fxFlashScreen('255,50,60', 0.4, 0.55); }
         else if (gameState !== 'lost') _lostFx = 0;
-        if (gameState === 'won' && !_winFx) { _winFx = 1; if (!fast) { fxConfetti(player.x, player.y, 70); fxRing(player.x, player.y, '#ffe98a', 0.3, 4, 0.9, 4); fxRing(player.x, player.y, '#ffffff', 0.2, 2.5, 0.6, 2); fxFlashScreen('255,235,160', 0.25, 0.6); } }
+        if (gameState === 'won' && !_winFx) { _winFx = 1; if (!fast) { fxConfetti(Math.floor(player.x) + 0.5, Math.floor(player.y) + 0.5, 70); fxRing(player.x, player.y, '#ffe98a', 0.3, 4, 0.9, 4); fxRing(player.x, player.y, '#ffffff', 0.2, 2.5, 0.6, 2); fxFlashScreen('255,235,160', 0.25, 0.6); } }
         else if (gameState !== 'won') _winFx = 0;
         if (shakeMag > 0.25) { canvas.style.transform = `translate(${((Math.random() - 0.5) * shakeMag).toFixed(2)}px, ${((Math.random() - 0.5) * shakeMag).toFixed(2)}px)`; shakeMag *= 0.84; }
         else if (canvas.style.transform) { canvas.style.transform = ''; shakeMag = 0; }
@@ -11896,6 +12451,14 @@
       const mmEdit = document.getElementById('mmEdit');
       const mmHow = document.getElementById('mmHow');
       const mmSound = document.getElementById('mmSound');
+      const mmVolume = document.getElementById('mmVolume'), mmVolumeNum = document.getElementById('mmVolumeNum');
+      mmVolume.value = Math.round(volume * 100); mmVolumeNum.textContent = mmVolume.value + '%';
+      mmVolume.addEventListener('input', () => {
+        volume = mmVolume.value / 100; mmVolumeNum.textContent = mmVolume.value + '%';
+        if (masterBus) masterBus.gain.value = 1.6 * volume;
+        try { localStorage.setItem('sh_volume', String(volume)); } catch (e) {}
+      });
+      mmVolume.addEventListener('keydown', e => e.stopPropagation());
       function refreshMainMenu() {
         const cleared = Object.keys(campaign.cleared || {}).length;
         const started = cleared > 0 || campaign.unlocked > 1;
@@ -11923,6 +12486,8 @@
       }
       for (const id of ['btnQuality', 'mmQuality']) document.getElementById(id).addEventListener('click', e => { toggleQuality(); e.currentTarget.blur(); });
       function openMainMenu() {
+        if (bench.active) { bench.active = false; autoPlay = false; chkAuto.checked = false; }
+        setPaused(false);
         closeCampModal();
         endPanel.classList.remove('show');
         menuOpen = true;
@@ -12257,14 +12822,14 @@
         const chasing = guards.some(g => !g.dead && g.state === 'chase');
         const noticing = guards.some(g => !g.dead && (g.noticeTimer || 0) > 0 && g.state !== 'chase');
         const level = chasing ? Math.max(0.35, Math.min(1, alertTimer / ALERT_TIME)) : (noticing ? 0.3 : Math.min(0.28, alertTimer / ALERT_TIME));
-        const label = chasing ? 'ALERTED' : (noticing ? 'SUSPICIOUS' : (alertTimer > 0 ? 'SEARCHING' : 'HIDDEN'));
-        const col = chasing ? '#ff5a5f' : (noticing || alertTimer > 0 ? '#ffb43a' : '#5fe3a1');
+        const spotted = isSpotted(), label = spotted ? 'ALERTED' : (noticing ? 'SUSPICIOUS' : (alertTimer > 0 || chasing ? 'SEARCHING' : 'HIDDEN'));
+        const col = spotted ? '#ff5a5f' : (noticing || alertTimer > 0 || chasing ? '#ffb43a' : '#5fe3a1');
         shSet('det', label + ':' + Math.round(level * 50), () => {
           sh.detLabel.textContent = T(label);
           sh.detLabel.style.color = col;
           sh.detBar.style.background = col;
           sh.detBar.style.width = (Math.max(0.06, level) * 100).toFixed(0) + '%';
-          sh.det.classList.toggle('alert', chasing);
+          sh.det.classList.toggle('alert', spotted);
         });
         shSet('time', `${Math.floor(simTime / 60)}:${String(Math.floor(simTime % 60)).padStart(2, '0')}`, v => { sh.detTime.textContent = v; });
         shGadget(sh.gadD, 'gD', decoyCooldown, DECOY_COOLDOWN);
@@ -12273,6 +12838,22 @@
 
       let lastTs = performance.now();
       let drawDt = 0, hudAt = 0;
+      // Off screen auto test: browsers stop requestAnimationFrame in hidden tabs and slow timers to about 1/s,
+      // but not MessageChannel messages, so the auto test bot keeps itself going with those (no drawing)
+      const offscreen = new MessageChannel();
+      let offscreenRunning = false;
+      const offscreenWanted = () => document.hidden && bench.active && simOn() && !paused;
+      offscreen.port1.onmessage = () => {
+        if (!offscreenWanted()) { offscreenRunning = false; return; } // back on screen: the normal loop takes over
+        try { update(0.05); }
+        catch (err) { console.error('Update error:', err); finalizeBenchRun('timeout'); }
+        offscreen.port2.postMessage(0);
+      };
+      document.addEventListener('visibilitychange', () => {
+        if (offscreenRunning || !offscreenWanted()) return;
+        offscreenRunning = true;
+        offscreen.port2.postMessage(0);
+      });
       function loop(ts) {
         // Avoid simulation/render work while the tab is backgrounded. Reset the
         // clock on return so the game never receives a giant catch-up delta.
@@ -12284,7 +12865,7 @@
         const dt = Math.min(0.05, (ts - lastTs) / 1000);
         lastTs = ts;
         try {
-          update(dt);
+          if (!paused) update(dt);
         } catch (err) {
           console.error('Update error:', err);
           if (bench.active) finalizeBenchRun('timeout');
@@ -12292,7 +12873,9 @@
         try {
           if (menuOpen) { updateMobileUI(); requestAnimationFrame(loop); return; }
           drawDt += dt;
-          if (lowQ && !bench.active && drawDt < 0.03) { requestAnimationFrame(loop); return; }
+          if (bench.active ? drawDt < 0.2 : lowQ && drawDt < 0.03) { // auto test: redraw only now and then
+            requestAnimationFrame(loop); return;
+          }
           const frameDt = Math.min(0.05, drawDt); drawDt = 0;
           ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
           updateCamera(frameDt);
@@ -12308,6 +12891,7 @@
           if (camOn() && ((!bench.active && mode === 'play') || editFollowZoom())) drawMinimap();
           if (!lowQ || ts - hudAt > 100) { hudAt = ts; updateSideHud(); }
           document.body.classList.toggle('hud-on', mode === 'play' && !bench.active);
+          document.body.classList.toggle('in-editor', mode === 'edit' && !menuOpen);
           drawAutoOverlay();
           updateMobileUI();
         } catch (err) {
@@ -12366,7 +12950,7 @@
 (function(){
   const menu=document.getElementById('mainMenu'), cv=document.getElementById('mmScene');
   if(!menu||!cv) return;
-  const g=cv.getContext('2d'), still=matchMedia('(prefers-reduced-motion: reduce)');
+  const g=cv.getContext('2d');
   let w=0,h=0,last=0,far=[],near=[],stars=[];
   const rnd=i=>{const v=Math.sin(i*91.7)*43758.5; return v-Math.floor(v);};
   function city(seed,low,high){
@@ -12398,43 +12982,75 @@
   const BG_SPEED = 5; // tiles per second, the thief's walking pace
   const BG_VIEW_TILES = 16; // tiles visible from top to bottom of the screen
   const open = (L, x, y) => BG.open(L.grid, Math.floor(x), Math.floor(y));
-  function sees(L, x0, y0, x1, y1){
+  const inMap = (x, y) => x >= 0 && y >= 0 && x < BG.cols && y < BG.rows;
+  const tileAt = (L, x, y) => L.grid[Math.floor(y) * BG.cols + Math.floor(x)];
+  const clearView = (L, x, y) => inMap(x, y) && tileAt(L, x, y) !== BG.wall; // glass and holes are see-through
+  const clearShot = (L, x, y) => clearView(L, x, y) && tileAt(L, x, y) !== BG.glass; // bullets cross holes only
+  function sees(L, x0, y0, x1, y1, test = clearView){
     const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.2);
-    for (let i = 1; i < n; i++) if (!open(L, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n)) return false;
+    for (let i = 1; i < n; i++) if (!test(L, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n)) return false;
     return true;
   }
   const turnTo = (a, want, max) => a + Math.max(-max, Math.min(max, Math.atan2(Math.sin(want - a), Math.cos(want - a))));
   const DECOY_LIFE = 6.5, DECOY_CD = 12, DECOY_SPEED = 0.65 * BG_SPEED; // same numbers as the game's decoy
   const SOUND_LIFE = 8, SOUND_CD = 9;                                    // same numbers as the game's sound maker
   let index = 0, run = null, lastT = null;
-  // plan one route from (sx,sy): visit every remaining diamond (nearest first), then the exit
-  function planRoute(L, gems, sx, sy){
-    let cur = { x: Math.floor(sx), y: Math.floor(sy) }, tiles = [cur];
-    const left = gems.map(p => ({ x: p.x, y: p.y }));
-    const exitTile = { x: L.exit.x, y: L.exit.y }; // the real exit, not the last point of a built route
-    const unreachable = new Set();
-    while (left.length) {
-      left.sort((m, n) => Math.hypot(m.x - cur.x, m.y - cur.y) - Math.hypot(n.x - cur.x, n.y - cur.y));
-      const t2 = left.shift(), seg2 = BG.findPath(L.grid, cur, t2);
-      if (!seg2.length) { unreachable.add(t2.x + ',' + t2.y); continue; } // cannot be reached: drop it
-      tiles.push(...seg2.slice(1)); cur = t2;
-    }
-    tiles.push(...BG.findPath(L.grid, cur, exitTile).slice(1));
-    const keep = gems.filter(p => !unreachable.has(p.x + ',' + p.y));
-    // straight tile-to-tile steps, not line-of-sight smoothing: smoothing cut corners past diamonds and they were missed
-    const raw = [];
+  // same chooser as apPlan: Dijkstra to the cheapest remaining diamond, then the exit, avoiding guards
+  function planRoute(L, gems, sx, sy, guards = []){
+    const W = BG.cols, N = W * BG.rows, start = Math.floor(sy) * W + Math.floor(sx);
+    const live = guards.filter(q => !(q.stun > 0));
+    const danger = (x, y) => live.reduce((d, q) => {
+      const r = Math.hypot(q.x - x, q.y - y);
+      if (r < 2.5) d += 8;
+      const aiming = q.windingUp && q.kind !== 'melee' && q.kind !== 'grenade';
+      const mid = !aiming ? q.facing : q.kind === 'sniper' ? q.aimA : Math.atan2(sy - q.y, sx - q.x); // the middle line
+      const c = Math.cos(mid), sn = Math.sin(mid);
+      const onLine = aiming && (x - q.x) * c + (y - q.y) * sn > 0 && Math.abs((x - q.x) * sn - (y - q.y) * c) < 0.7;
+      const a = Math.atan2(y - q.y, x - q.x) - q.facing;
+      const inCone = r < (q.sight || 9) + 1 && Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < (q.fov || Math.PI / 5.4);
+      if ((onLine || inCone) && sees(L, q.x, q.y, x, y)) d += onLine ? 100 : 25;
+      return d;
+    }, 0);
+    const search = want => {
+      const cost = new Array(N).fill(Infinity), from = new Array(N).fill(-1), done = new Uint8Array(N), list = [start];
+      cost[start] = 0;
+      while (list.length) {
+        let m = 0;
+        for (let n = 1; n < list.length; n++) if (cost[list[n]] < cost[list[m]]) m = n;
+        const i = list[m]; list[m] = list[list.length - 1]; list.pop();
+        if (done[i]) continue;
+        done[i] = 1;
+        if (want.has(i)) {
+          const tiles = [];
+          for (let k = i; k >= 0; k = from[k]) tiles.unshift({ x: k % W, y: Math.floor(k / W) });
+          return tiles;
+        }
+        const x = i % W, y = (i - x) / W;
+        for (const [ox, oy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+          const nx = x + ox, ny = y + oy, j = ny * W + nx;
+          if (nx < 0 || ny < 0 || nx >= W || ny >= BG.rows || done[j] || !open(L, nx + 0.5, ny + 0.5)) continue;
+          const c = cost[i] + 1 + danger(nx + 0.5, ny + 0.5);
+          if (c < cost[j]) { cost[j] = c; from[j] = i; list.push(j); }
+        }
+      }
+      return null;
+    };
+    let keep = gems, tiles = keep.length ? search(new Set(keep.map(p => p.y * W + p.x))) : null;
+    const toExit = !tiles;
+    if (toExit) { keep = []; tiles = search(new Set([L.exit.y * W + L.exit.x])) || [{ x: L.exit.x, y: L.exit.y }]; }
+    if (tiles.length < 2) tiles = [{ x: sx - 0.5, y: sy - 0.5 }, tiles[0]];
+    const path = [];
     for (let i = 0; i < tiles.length - 1; i++) {
-      const A = tiles[i], B = tiles[i + 1], len = Math.hypot(B.x - A.x, B.y - A.y), n = Math.max(1, Math.round(len / 0.2));
-      for (let k = 0; k < n; k++) raw.push({ x: A.x + (B.x - A.x) * k / n, y: A.y + (B.y - A.y) * k / n });
+      const A = tiles[i], B = tiles[i + 1], n = Math.max(1, Math.round(Math.hypot(B.x - A.x, B.y - A.y) / 0.2));
+      for (let k = 0; k < n; k++) path.push({ x: A.x + (B.x - A.x) * k / n, y: A.y + (B.y - A.y) * k / n });
     }
-    raw.push({ x: exitTile.x, y: exitTile.y });
-    const path = tiles.length > 1 ? raw : [{ x: exitTile.x, y: exitTile.y }, { x: exitTile.x, y: exitTile.y }];
-    return { path, gems: keep };
+    path.push(tiles[tiles.length - 1]);
+    return { path, gems: keep, toExit };
   }
   function newRun(i){
     const L = BG.levels[i], P = L.path[0];
     const planned = planRoute(L, L.pickups.slice(), P.x + 0.5, P.y + 0.5);
-    return { L, path: planned.path, k: 0, x: P.x + 0.5, y: P.y + 0.5, ox: 0, oy: 0, aim: 0, time: 0, done: 0, bullets: [], fx: [], gems: planned.gems,
+    return { L, path: planned.path, k: 0, x: P.x + 0.5, y: P.y + 0.5, ox: 0, oy: 0, aim: 0, time: 0, done: 0, bullets: [], fx: [], gems: planned.gems, toExit: planned.toExit, next: 0,
       guards: L.guards.map(G => ({ G, kind: G.kind, sight: G.sight, fov: G.fov, level: G.level, x: G.path[0].x + 0.5, y: G.path[0].y + 0.5,
         facing: 0, route: [], goal: 1, seen: null, lost: 9, repath: 0, cool: 0.6, windingUp: false })) };
   }
@@ -12457,22 +13073,70 @@
     const pts = [{ x: q.x, y: q.y }, ...tiles.slice(1).map(p => ({ x: p.x + 0.5, y: p.y + 0.5 }))];
     return BG.smooth(L.grid, pts).slice(1).map(p => ({ x: p.x - 0.5, y: p.y - 0.5 }));
   };
+  // next patrol spot: of some random tiles, the one farthest from where the other guards are or are heading
+  function spreadSpot(q, L){
+    const others = run.guards.filter(o => o !== q);
+    let best = { x: Math.floor(q.x), y: Math.floor(q.y) }, far = -1;
+    for (let n = 0; n < 40; n++) {
+      const x = Math.floor(Math.random() * BG.cols), y = Math.floor(Math.random() * BG.rows), own = Math.hypot(x + 0.5 - q.x, y + 0.5 - q.y);
+      if (own < 3 || own > 12 || !open(L, x + 0.5, y + 0.5) || !BG.findPath(L.grid, { x: Math.floor(q.x), y: Math.floor(q.y) }, { x, y }).length) continue;
+      const gap = others.reduce((m, o) => Math.min(m, Math.hypot(o.x - x - 0.5, o.y - y - 0.5), o.to ? Math.hypot(o.to.x - x, o.to.y - y) : 99), 99);
+      if (gap > far) { far = gap; best = { x, y }; }
+    }
+    return best;
+  }
+  // guards that are too close ease apart, without going into walls
+  function separate(dt){
+    const up = run.guards.filter(q => !(q.stun > 0) && (!(q.seen && q.lost < 4) || q.lured)); // patrollers and decoy chasers
+    for (const q of up) for (const o of up) {
+      const dx = q.x - o.x, dy = q.y - o.y, d = Math.hypot(dx, dy);
+      if (o === q || d >= 2 || d < 0.01) continue;
+      const push = (2 - d) * 0.8 * dt, nx = q.x + dx / d * push, ny = q.y + dy / d * push;
+      if (open(run.L, nx, q.y)) q.x = nx;
+      if (open(run.L, q.x, ny)) q.y = ny;
+    }
+  }
   function shoot(q, a){
     const k = q.kind, v = BG.bulletSpeed;
     run.fx.push({ k: 'flash', x: q.x + Math.cos(a) * 0.5, y: q.y + Math.sin(a) * 0.5, t: run.time, color: q.G.color || '#1ad6c8' });
     const add = (ang, speed, life, r) => run.bullets.push({ x: q.x + Math.cos(ang) * 0.42, y: q.y + Math.sin(ang) * 0.42,
       vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed, life, r, color: q.G.color || '#1ad6c8', bounces: k === 'ricochet' ? 2 : 0 });
     if (k === 'shotgun') for (let i = -1; i <= 1; i++) add(a + i * 0.22, v * 0.9, 0.62, 0.11);
-    else if (k === 'burst') for (let i = 0; i < 3; i++) add(a, v * (1.08 - i * 0.12), 1.4, 0.14);
+    else if (k === 'burst') add(a, v, 1.4, 0.14); // one round; the guard loop fires three in a row
     else if (k === 'ricochet') add(a, 12.5, 2.4, 0.17);
-    else if (k === 'homing') add(a, 5.6, 2.6, 0.2);
+    else if (k === 'homing') { add(a, 5.6, 4.2, 0.2); Object.assign(run.bullets[run.bullets.length - 1], { homing: true, age: 0 }); }
     else add(a, v, 1.4, 0.16);
   }
+  function slash(q){
+    const dx = run.x - q.x, dy = run.y - q.y, a = Math.atan2(dy, dx) - q.facing;
+    run.fx.push({ k: 'slash', x: q.x, y: q.y, a: q.facing, t: run.time });
+    if (!run.done && Math.hypot(dx, dy) < 2 && Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 1 && sees(run.L, q.x, q.y, run.x, run.y, open)) run.dead = run.time;
+  }
+  function snipe(q){
+    const c = Math.cos(q.aimA), sn = Math.sin(q.aimA);
+    let d = 0;
+    while (d < 40 && clearShot(run.L, q.x + c * (d + 0.1), q.y + sn * (d + 0.1))) d += 0.1;
+    const rx = run.x - q.x, ry = run.y - q.y, t = rx * c + ry * sn;
+    if (!run.done && t > 0 && t < d && Math.abs(rx * sn - ry * c) < 0.3) run.dead = run.time;
+    run.fx.push({ k: 'beam', x: q.x, y: q.y, x1: q.x + c * d, y1: q.y + sn * d, t: run.time, color: q.G.color || '#ff5a5f' });
+  }
+  function lob(q){
+    const dx = run.x - q.x, dy = run.y - q.y, d = Math.hypot(dx, dy), k = Math.min(1, 11 / (d || 1));
+    run.nades.push({ x0: q.x, y0: q.y, x1: q.x + dx * k, y1: q.y + dy * k, t: 0, flight: 0.45 + 0.025 * Math.min(d, 11) });
+  }
   function step(dt){
-    const R = run, L = R.L, end = R.path.length - 1;
+    const R = run, L = R.L;
+    let end = R.path.length - 1;
     R.time += dt;
     R.decoyCD = Math.max(0, (R.decoyCD || 0) - dt); R.soundCD = Math.max(0, (R.soundCD || 0) - dt);
+    R.nades = R.nades || [];
     if (R.dead) return; // frozen while the death flash plays
+    // replan every 0.25s, as auto play does
+    if (!R.done && !R.hide && R.time >= R.next) {
+      const planned = planRoute(L, R.gems, R.x, R.y, R.guards);
+      R.path = planned.path; R.gems = planned.gems; R.toExit = planned.toExit; R.k = 0; R.next = R.time + 0.25;
+    }
+    end = R.path.length - 1;
     // thief: steer along the route (look a little ahead) with a turn-rate limit, so it swings through corners
     if (R.h === undefined) { const n1 = R.path[1] || R.path[0]; R.h = Math.atan2(n1.y - R.path[0].y, n1.x - R.path[0].x); }
     let best = R.k, bd = 1e9;
@@ -12506,16 +13170,18 @@
       while (H.route.length && Math.hypot(H.route[0].x + 0.5 - R.x, H.route[0].y + 0.5 - R.y) < 0.2) H.route.shift();
       if (age > 6 || (age > 2 && !crowd && !hunted)) {
         R.hide = null; R.bushCD = R.time + 15;
-        const planned = planRoute(L, R.gems, R.x, R.y); R.path = planned.path; R.gems = planned.gems; R.k = 0;
+        R.next = 0;
       } else if (H.route.length) R.h = Math.atan2(H.route[0].y + 0.5 - R.y, H.route[0].x + 0.5 - R.x);
       else stay = true;
     } else {
-      const q = up.find(o => gapTo(o) < 3 && sees(L, R.x, R.y, o.x, o.y));
+      const aiming = up.some(o => o.windingUp || o.burst > 0);
+      const q = up.find(o => gapTo(o) < 3 && sees(L, R.x, R.y, o.x, o.y, open) && (!aiming || (o.windingUp &&
+        (R.x - o.x) * Math.cos(o.facing) + (R.y - o.y) * Math.sin(o.facing) < 0 && (gapTo(o) - 1.1) / BG_SPEED + 0.1 < o.wind)));
       if (q) {
         const fx = Math.cos(q.facing), fy = Math.sin(q.facing), px = R.x - q.x, py = R.y - q.y;
         const front = px * fx + py * fy > 0, side = px * -fy + py * fx >= 0 ? 1 : -1;
         const gx = front ? q.x - fy * side * 1.4 : q.x - fx * 0.7, gy = front ? q.y + fx * side * 1.4 : q.y - fy * 0.7;
-        if (sees(L, R.x, R.y, gx, gy)) R.h = Math.atan2(gy - R.y, gx - R.x);
+        if (sees(L, R.x, R.y, gx, gy, open)) R.h = Math.atan2(gy - R.y, gx - R.x);
       }
     }
     // survival: predict every bullet a short way ahead and take the safest move closest to the route
@@ -12524,11 +13190,23 @@
       for (const b of R.bullets) {
         for (let t = 0; t <= 0.75 && t < b.life; t += 0.03) {
           const bx = b.x + b.vx * t, by = b.y + b.vy * t;
-          if (!open(L, bx, by)) break; // the wall stops it
+          if (!clearShot(L, bx, by)) break; // the wall or glass stops it
           let qx = R.x + vx * t, qy = R.y + vy * t;
           if (!open(L, qx, qy)) { qx = R.x; qy = R.y; }
           if (Math.hypot(bx - qx, by - qy) < b.r + 0.45) { d += 1 / (0.1 + t); break; }
         }
+      }
+      for (const q of up) { // back out of a swing
+        if (q.kind === 'melee' && q.windingUp && Math.hypot(R.x + vx * q.wind - q.x, R.y + vy * q.wind - q.y) < 2.2) d += 3;
+      }
+      for (const q of up) { // step off a sniper's locked line
+        if (q.kind !== 'sniper' || !q.windingUp || q.wind > 0.5) continue;
+        const rx = R.x + vx * q.wind - q.x, ry = R.y + vy * q.wind - q.y, c = Math.cos(q.aimA), sn = Math.sin(q.aimA);
+        if (rx * c + ry * sn > 0 && Math.abs(rx * sn - ry * c) < 0.55) d += 3;
+      }
+      for (const n of R.nades) { // get out of the blast circle
+        const gap = Math.hypot(R.x + vx * 0.6 - n.x1, R.y + vy * 0.6 - n.y1);
+        if (gap < 2.3) d += 2 + (2.3 - gap);
       }
       for (const q of up) { // keep room to dodge from guards that see us; closer than 3 tiles we go for the stun instead
         const gap = Math.hypot(q.x - R.x - vx * 0.5, q.y - R.y - vy * 0.5);
@@ -12575,14 +13253,9 @@
       if (hit) R.fx.push({ k: 'pick', x: p.x + 0.5, y: p.y + 0.5, t: R.time, color: BG.gem });
       return !hit;
     });
-    if (R.k >= end && R.gems.length) { // diamonds missed on the way: collect them, then the exit
-      R.replans = (R.replans || 0) + 1;
-      if (R.replans > 3) R.gems = []; // still missing after several tries: stop chasing so the exit opens
-      const planned = R.gems.length ? planRoute(L, R.gems, R.x, R.y) : { path: [R.path[end], R.path[end]], gems: [] };
-      R.path = planned.path; R.gems = planned.gems; R.k = 0;
-    }
-    if (R.k >= end && !R.done && !R.gems.length) R.fx.push({ k: 'exit', x: R.path[end].x + 0.5, y: R.path[end].y + 0.5, t: R.time, color: '#16b878' });
-    if (R.k >= end) R.done += dt;
+    if (R.k >= end && !R.toExit) R.next = 0; // diamond reached: choose the next objective
+    if (R.toExit && R.k >= end && !R.done) R.fx.push({ k: 'exit', x: R.path[end].x + 0.5, y: R.path[end].y + 0.5, t: R.time, color: '#16b878' });
+    if (R.toExit && R.k >= end) R.done += dt;
     R.inBush = BG.bush === L.grid[Math.floor(R.y) * BG.cols + Math.floor(R.x)];
     R.threatD = 1e9; R.threatA = null;
     let byBush = false;
@@ -12591,16 +13264,29 @@
       for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++)
         if (x >= 0 && y >= 0 && x < BG.cols && y < BG.rows && L.grid[y * BG.cols + x] === BG.bush) byBush = true;
     }
+    separate(dt);
     for (const q of R.guards) {
       q.stun = Math.max(0, (q.stun || 0) - dt);
-      if (!R.done && !R.dead && q.stun <= 0 && Math.hypot(R.x - q.x, R.y - q.y) < 1.1) { q.stun = 2.2; q.windingUp = false; R.fx.push({ k: 'ring', x: q.x, y: q.y, t: R.time, color: '#9b7bff' }); }
-      if (q.stun > 0) continue; // stunned guards stand still, don't shoot or stab
+      if (!R.done && !R.dead && q.stun <= 0 && Math.hypot(R.x - q.x, R.y - q.y) < 1.1 &&
+          !(q.kind === 'melee' && q.windingUp && (R.x - q.x) * Math.cos(q.facing) + (R.y - q.y) * Math.sin(q.facing) > 0)) { q.stun = 2.2; q.windingUp = false; R.fx.push({ k: 'ring', x: q.x, y: q.y, t: R.time, color: '#9b7bff' }); }
+      if (q.stun > 0) { q.burst = 0; continue; } // stunned guards stand still, don't shoot or stab
       const G = q.G, dx = R.x - q.x, dy = R.y - q.y, dist = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
       const off = Math.abs(Math.atan2(Math.sin(ang - q.facing), Math.cos(ang - q.facing)));
       const see = !R.done && R.time > 1 && dist < (q.sight || 9) && (q.lost < 1 || off < (q.fov || Math.PI / 5.4)) && (q.sees || (!R.inBush && !byBush)) && sees(L, q.x, q.y, R.x, R.y);
       q.sees = see;
       if (see && dist < R.threatD) { R.threatD = dist; R.threatA = ang; } // the thief keeps its face on the nearest spotter
       q.cool -= dt; q.repath -= dt;
+      if (q.kind === 'melee' && !q.windingUp && q.cool > 0 && q.aimA !== undefined) { // on cooldown: run away without turning
+        q.facing = q.aimA; q.route = [];
+        const step = BG.chaseSpeed * 0.6 * dt;
+        for (const off of [0, 0.7, -0.7, 1.4, -1.4]) {
+          const a = ang + Math.PI + off, c = Math.cos(a), sn = Math.sin(a);
+          if (!open(L, q.x + c * (step + 0.3), q.y + sn * (step + 0.3))) continue;
+          q.x += c * step; q.y += sn * step;
+          break;
+        }
+        continue;
+      }
       let face = null;
       if (see) { q.seen = { x: Math.floor(R.x), y: Math.floor(R.y) }; q.lost = 0; } else q.lost += dt;
       // gadgets: a decoy hologram (drawn to chasers that can see it) and a sound maker (pulls patrols that hear it)
@@ -12612,40 +13298,77 @@
         R.sound = { x: R.x, y: R.y, t: R.time }; R.soundCD = SOUND_CD;
         R.fx.push({ k: 'ring', x: R.x, y: R.y, t: R.time, color: '#ffe14d' });
       }
+      q.lured = false;
       for (const lure of [R.decoy, R.sound]) {
         if (!lure || R.time - lure.t >= (lure === R.decoy ? DECOY_LIFE : SOUND_LIFE)) continue;
         const dl = Math.hypot(lure.x - q.x, lure.y - q.y);
         const pulled = lure === R.decoy ? (dl < (q.sight || 9) * 1.15 && sees(L, q.x, q.y, lure.x, lure.y)) : (!see && dl < 8);
-        if (pulled) { q.seen = { x: Math.floor(lure.x), y: Math.floor(lure.y) }; q.lost = 0; }
+        if (!pulled) continue;
+        q.seen = { x: Math.floor(lure.x), y: Math.floor(lure.y) }; q.lost = 0;
+        if (lure === R.decoy) {
+          const ring = R.guards.indexOf(q) * 2.4, x = lure.x + Math.cos(ring) * 1.6, y = lure.y + Math.sin(ring) * 1.6;
+          q.lured = true;
+          if (open(L, x, y)) q.seen = { x: Math.floor(x), y: Math.floor(y) };
+        }
       }
       if (q.seen && q.lost < 4) { // chase
         const stop = q.kind === 'melee' ? 1 : 3.8;
+        const inReach = see && sees(L, q.x, q.y, R.x, R.y, q.kind === 'melee' ? open : q.kind === 'grenade' ? clearView : clearShot);
         if (q.repath <= 0) { q.repath = 0.4; q.route = pathTo(q, L, q.seen); }
-        if (!(see && dist < stop)) face = walk(q, BG.chaseSpeed * 0.72, dt, L);
+        if (!(inReach && dist < stop)) face = walk(q, BG.chaseSpeed * 0.72, dt, L);
         if (see) face = ang;
       } else { // patrol
-        if (!q.route.length) { q.goal = q.goal ? 0 : 1; q.route = pathTo(q, L, G.path[q.goal ? G.path.length - 1 : 0]); }
+        if (!q.route.length) { q.to = spreadSpot(q, L); q.route = pathTo(q, L, q.to); }
         face = walk(q, G.speed, dt, L);
       }
       if (face !== null) q.facing = turnTo(q.facing, face, G.turn * dt);
       // shoot, after a short windup
+      if (q.burst > 0) { // same speed every round, 0.13s apart
+        q.burstT -= dt;
+        if (q.burstT <= 0 && !R.dead) { q.burst--; q.burstT = 0.13; shoot(q, Math.atan2(R.y - q.y, R.x - q.x)); }
+      }
       if (q.windingUp) {
         q.wind -= dt;
-        if (q.wind <= 0) { q.windingUp = false; q.cool = 1.4; if (q.kind !== 'melee' && !R.dead) shoot(q, Math.atan2(R.y - q.y, R.x - q.x)); }
-      } else if (see && q.cool <= 0 && q.kind !== 'melee') { q.windingUp = true; q.wind = 0.55; }
+        if (q.kind === 'sniper') { // the laser tracks, then locks for the last 0.5s
+          if (q.wind > 0.5) q.aimA = turnTo(q.aimA, Math.atan2(R.y - q.y, R.x - q.x), 4 * dt);
+          q.facing = q.aimA;
+        }
+        if (q.kind === 'melee') q.facing = q.aimA; // no turning mid-swing
+        if (q.wind <= 0) {
+          q.windingUp = false;
+          q.cool = q.kind === 'melee' ? 2.5 : q.kind === 'sniper' ? 2.8 : q.kind === 'grenade' ? 3.4 : 1.4;
+          if (R.dead) {}
+          else if (q.kind === 'melee') slash(q);
+          else if (q.kind === 'sniper') snipe(q);
+          else if (q.kind === 'grenade') lob(q);
+          else if (q.kind === 'burst') { q.burst = 3; q.burstT = 0; }
+          else shoot(q, Math.atan2(R.y - q.y, R.x - q.x));
+        }
+      } else if (see && q.cool <= 0 && (q.kind !== 'melee' || dist < 2) && sees(L, q.x, q.y, R.x, R.y, q.kind === 'melee' ? open : q.kind === 'grenade' ? clearView : clearShot)) { R.next = 0; q.windingUp = true; q.wind = q.kind === 'sniper' ? 1.2 : q.kind === 'melee' ? 0.6 : 0.55; q.aimA = ang; }
     }
+    for (const n of R.nades) {
+      n.t += dt;
+      if (n.t < n.flight + 1.1) continue;
+      R.fx.push({ k: 'ring', x: n.x1, y: n.y1, t: R.time, color: '#ffb45e' }, { k: 'exit', x: n.x1, y: n.y1, t: R.time, color: '#ffb45e' });
+      const d = Math.hypot(R.x - n.x1, R.y - n.y1);
+      if (!R.done && !R.dead && d < 1.9 && (d < 0.9 || sees(L, n.x1, n.y1, R.x, R.y, clearShot))) R.dead = R.time;
+    }
+    R.nades = R.nades.filter(n => n.t < n.flight + 1.1);
     for (const b of R.bullets) {
       b.life -= dt;
+      if (b.homing && (b.age += dt) > 0.35 && Math.hypot(R.x - b.x, R.y - b.y) < 9 && sees(L, b.x, b.y, R.x, R.y, clearShot)) {
+        const h = turnTo(Math.atan2(b.vy, b.vx), Math.atan2(R.y - b.y, R.x - b.x), 1.7 * dt), v = Math.hypot(b.vx, b.vy);
+        b.vx = Math.cos(h) * v; b.vy = Math.sin(h) * v;
+      }
       const nx = b.x + b.vx * dt, ny = b.y + b.vy * dt;
-      if (open(L, nx, ny)) { b.x = nx; b.y = ny; }
-      else if (b.bounces > 0) { b.bounces--; if (!open(L, nx, b.y)) b.vx = -b.vx; if (!open(L, b.x, ny)) b.vy = -b.vy; }
+      if (clearShot(L, nx, ny)) { b.x = nx; b.y = ny; }
+      else if (b.bounces > 0) { b.bounces--; if (!clearShot(L, nx, b.y)) b.vx = -b.vx; if (!clearShot(L, b.x, ny)) b.vy = -b.vy; }
       else { R.fx.push({ k: 'spark', x: b.x, y: b.y, t: R.time, color: b.color }); b.life = 0; }
     }
     R.bullets = R.bullets.filter(b => b.life > 0);
     if (!R.done && !R.dead) {
       const hitBullet = R.bullets.some(b => Math.hypot(b.x - R.x, b.y - R.y) < b.r + 0.3);
-      const hitMelee = R.guards.some(q => q.kind === 'melee' && !(q.stun > 0) && Math.hypot(q.x - R.x, q.y - R.y) < 0.55);
-      if (hitBullet || hitMelee) R.dead = R.time;
+      if (hitBullet) R.dead = R.time;
     }
   }
   function drawRun(){
@@ -12668,6 +13391,16 @@
     g.shadowBlur = 0;
     for (const q of R.guards) {
       window.__mmArt.drawMenuGuard(g, q, q.level);
+      if (q.kind === 'melee' && q.windingUp) { // the area about to be slashed
+        g.fillStyle = 'rgba(255,90,95,0.25)'; g.beginPath(); g.moveTo(q.x * T, q.y * T); g.arc(q.x * T, q.y * T, 2 * T, q.facing - 1, q.facing + 1); g.fill();
+      }
+      if (q.kind === 'sniper' && q.windingUp) { // aim laser, bright once locked
+        const c = Math.cos(q.aimA), sn = Math.sin(q.aimA);
+        let d = 0;
+        while (d < 40 && clearShot(L, q.x + c * (d + 0.1), q.y + sn * (d + 0.1))) d += 0.1;
+        g.strokeStyle = q.wind > 0.5 ? 'rgba(255,90,95,0.45)' : '#ff2d3d'; g.lineWidth = q.wind > 0.5 ? 1 : 2.5;
+        g.beginPath(); g.moveTo(q.x * T, q.y * T); g.lineTo((q.x + c * d) * T, (q.y + sn * d) * T); g.stroke();
+      }
       if (q.windingUp) { g.fillStyle = '#ff5a5f'; g.font = '900 16px sans-serif'; g.textAlign = 'center'; g.fillText('!', q.x * T, q.y * T - 14); }
     }
     if (R.inBush) {
@@ -12675,12 +13408,19 @@
       window.__mmArt.paintBushLeaves(g, Math.floor(R.x), Math.floor(R.y), R.time, 0, true);
       g.restore();
     }
-    const LIFE = { flash: 0.12, spark: 0.3, ring: 0.45, dust: 0.45, pick: 0.5, exit: 1.0 };
+    for (const n of R.nades || []) {
+      const p = Math.min(1, n.t / n.flight), x = (n.x0 + (n.x1 - n.x0) * p) * T, y = (n.y0 + (n.y1 - n.y0) * p - Math.sin(p * Math.PI) * 1.4) * T;
+      g.strokeStyle = '#ffb45e'; g.lineWidth = 2; g.beginPath(); g.arc(n.x1 * T, n.y1 * T, 1.9 * T, 0, 7); g.stroke();
+      g.fillStyle = '#ffb45e'; g.beginPath(); g.arc(x, y, T * 0.2, 0, 7); g.fill();
+    }
+    const LIFE = { slash: 0.22, beam: 0.15, flash: 0.12, spark: 0.3, ring: 0.45, dust: 0.45, pick: 0.5, exit: 1.0 };
     R.fx = R.fx.filter(f => R.time - f.t < LIFE[f.k]);
     for (const f of R.fx) {
       const age = R.time - f.t;
       g.save();
-      if (f.k === 'flash') { const p = age / 0.12; g.globalAlpha = 1 - p; g.fillStyle = '#fff3b0'; g.beginPath(); g.arc(f.x * T, f.y * T, T * (0.2 + p * 0.25), 0, 7); g.fill(); }
+      if (f.k === 'slash') { const p = age / 0.22; g.globalAlpha = 1 - p * 0.6; g.strokeStyle = '#fff'; g.lineWidth = 5; g.beginPath(); g.arc(f.x * T, f.y * T, 1.6 * T, f.a - 1, f.a - 1 + 2 * Math.min(1, p * 1.6)); g.stroke(); }
+      else if (f.k === 'beam') { g.globalAlpha = 1 - age / 0.15; g.strokeStyle = f.color; g.lineWidth = 4; g.beginPath(); g.moveTo(f.x * T, f.y * T); g.lineTo(f.x1 * T, f.y1 * T); g.stroke(); }
+      else if (f.k === 'flash') { const p = age / 0.12; g.globalAlpha = 1 - p; g.fillStyle = '#fff3b0'; g.beginPath(); g.arc(f.x * T, f.y * T, T * (0.2 + p * 0.25), 0, 7); g.fill(); }
       else if (f.k === 'spark') { const p = age / 0.3; g.globalAlpha = 1 - p; g.strokeStyle = f.color; g.lineWidth = 2; g.beginPath(); g.arc(f.x * T, f.y * T, T * (0.1 + p * 0.5), 0, 7); g.stroke(); }
       else if (f.k === 'dust') { const p = age / 0.45; g.globalAlpha = (1 - p) * 0.35; g.fillStyle = f.color; g.beginPath(); g.arc(f.x * T, f.y * T, T * (0.12 + p * 0.25), 0, 7); g.fill(); }
       else if (f.k === 'pick') {
@@ -12719,7 +13459,7 @@
       }
     }
     /* the exit: a glowing green marker at the end of the thief's route */
-    const X = R.path[R.path.length - 1], ex = (X.x + 0.5) * T, ey = (X.y + 0.5) * T, pulse = 0.5 + 0.5 * Math.sin(R.time * 4);
+    const X = R.L.exit, ex = (X.x + 0.5) * T, ey = (X.y + 0.5) * T, pulse = 0.5 + 0.5 * Math.sin(R.time * 4);
     glow(ex, ey, T * (0.9 + pulse * 0.3), '22,184,120', 0.35);
     g.strokeStyle = '#16b878'; g.lineWidth = 2.6; g.beginPath(); g.arc(ex, ey, T * 0.44, 0, 7); g.stroke();
     for (const b of R.bullets) {
@@ -12777,8 +13517,12 @@
     if(!menu.classList.contains('open')||now-last<33) return;
     last=now;
     if(cv.clientWidth!==w||cv.clientHeight!==h) resize();
-    const frozen = still.matches; // only reduced-motion freezes the backdrop; Quality LOW keeps it running
-    draw(frozen?3:now/1000, frozen);
+    try { draw(now/1000, false); }
+    catch (err) { // show the reason on screen instead of a silent still picture
+      console.error('Title simulation error:', err);
+      g.setTransform(1,0,0,1,0,0); g.fillStyle='#ff8080'; g.font='14px monospace'; g.textAlign='left'; g.textBaseline='top';
+      g.fillText('Title sim error: '+err.message, 10, 10);
+    }
   }
   requestAnimationFrame(tick);
 })();
