@@ -8196,7 +8196,7 @@
         }
         bench.bestStreak = Math.max(bench.bestStreak, bench.streak);
         renderAutoTestStats(true);
-        if (slowBot) parent.postMessage({ slowBot: location.hash.split('=')[1], runs: bench.runs, wins: bench.wins, losses: bench.losses, timeouts: bench.timeouts, time: bench.totalTime, types: bench.byGuardType }, '*');
+        if (slowBot) parent.postMessage({ slowBot: location.hash.split('=')[1], bench: { ...bench } }, '*');
 
         if (Number.isFinite(bench.targetRuns) && bench.runs >= bench.targetRuns) {
           bench.active = false;
@@ -9679,6 +9679,10 @@
       // Zoom button in the editor: while auto-playing / auto-testing, 1.8x and 2.6x follow the player like in play mode
       const editFollowZoom = () => mode === 'edit' && (autoPlay || bench.active) && zoomIdx > 0;
       function updateCamera(dt) {
+        if (slowBot && zoomIdx === 0) { // tile "Fit": whole map, centred
+          cam.z = Math.min(WIDTH / WORLD_W, HEIGHT / WORLD_H);
+          cam.x = (WORLD_W - WIDTH / cam.z) / 2; cam.y = (WORLD_H - HEIGHT / cam.z) / 2; cam.init = false; return;
+        }
         if (mode === 'edit' && !editFollowZoom()) { // editor camera (wheel / pinch / pan / +- buttons) also works while auto-testing or auto-playing
           ed.z = Math.max(fitZ(), ed.z); cam.z = ed.z; const vw = WIDTH / cam.z, vh = HEIGHT / cam.z;
           ed.x = Math.max(0, Math.min(Math.max(0, WORLD_W - vw), ed.x)); ed.y = Math.max(0, Math.min(Math.max(0, WORLD_H - vh), ed.y));
@@ -9693,7 +9697,7 @@
         if (!cam.init || Math.abs(tx - cam.x) > vw * 0.7 || Math.abs(ty - cam.y) > vh * 0.7) { cam.x = tx; cam.y = ty; cam.init = true; }
         else { const k = Math.min(1, dt * 7); cam.x = clampX(cam.x + (tx - cam.x) * k); cam.y = clampY(cam.y + (ty - cam.y) * k); }
       }
-      const camOn = () => Math.abs(cam.z - 1) > 0.001 || WORLD_W > WIDTH || WORLD_H > HEIGHT;
+      const camOn = () => slowBot || Math.abs(cam.z - 1) > 0.001 || WORLD_W > WIDTH || WORLD_H > HEIGHT;
       function camApply() { ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y); }
 
       let miniCache = null, miniKey = null;
@@ -13115,56 +13119,100 @@
       // ---------------- Slow parallel test: several bots at normal speed, side by side ----------------
       // Each tile is its own copy of this page in a frame, so the runs share nothing but the totals.
       const slowResults = {};
+      let slowZoom = 0; // index into ZOOM_LEVELS, shared by all tiles
+      // add up the stats records of every tile: numbers add, lists join, tables merge
+      function mergeStats(into, from) {
+        for (const [k, v] of Object.entries(from)) {
+          if (k === 'bestWinTime') into[k] = Math.min(into[k] === undefined ? Infinity : into[k], v);
+          else if (k === 'bestStreak') into[k] = Math.max(into[k] || 0, v);
+          else if (k === 'active' || k === 'targetRuns' || k === 'streak') continue;
+          else if (Array.isArray(v)) into[k] = (into[k] || []).concat(v);
+          else if (v && typeof v === 'object') mergeStats(into[k] || (into[k] = {}), v);
+          else into[k] = (into[k] || 0) + v;
+        }
+        return into;
+      }
+      // draw the combined record with the normal stats panel, copy it into the overlay, then put ours back
       function showSlowTotals() {
         if (!slowGrid) return;
-        const t = { runs: 0, wins: 0, losses: 0, timeouts: 0, time: 0 }, types = {};
-        for (const r of Object.values(slowResults)) {
-          for (const k in t) t[k] += r[k];
-          for (const [name, v] of Object.entries(r.types)) { const row = types[name] || (types[name] = { deaths: 0, runs: 0 }); row.deaths += v.deaths; row.runs += v.runs; }
-        }
-        slowGrid.querySelector('.slowTotals').textContent = `Runs ${t.runs} · Win ${t.runs ? (t.wins / t.runs * 100).toFixed(1) : '0.0'}% · W/L/T ${t.wins}/${t.losses}/${t.timeouts} · Avg ${t.runs ? (t.time / t.runs).toFixed(1) : '0.0'}s`;
-        slowGrid.querySelector('.slowTypes').textContent = Object.entries(types).sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))
-          .map(([k, v]) => `${biText(k)}: ${Math.round(v.deaths / v.runs * 100)}% (${v.deaths}/${v.runs})`).join('   |   ');
+        const all = Object.values(slowResults), box = slowGrid.querySelector('.slowStats');
+        const t = all.reduce((m, r) => mergeStats(m, r), {});
+        slowGrid.querySelector('.slowTotals').textContent = `Runs ${t.runs || 0} · Win ${t.runs ? (t.wins / t.runs * 100).toFixed(1) : '0.0'}% · W/L/T ${t.wins || 0}/${t.losses || 0}/${t.timeouts || 0} · Avg ${t.runs ? (t.totalTime / t.runs).toFixed(1) : '0.0'}s`;
+        if (!all.length) { box.textContent = 'Detailed stats appear after the first run ends.'; return; }
+        const panel = document.getElementById('autoTestStats'), saved = { ...bench }, shown = !panel.classList.contains('hidden'), top = box.scrollTop;
+        Object.assign(bench, t, { streak: 0, targetRuns: Infinity });
+        renderAutoTestStats(true);
+        const copy = panel.cloneNode(true);
+        Object.assign(bench, saved);
+        renderAutoTestStats(shown);
+        copy.removeAttribute('id');
+        copy.querySelector('#stCopy')?.remove();
+        copy.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+        copy.className = 'flex flex-wrap items-start justify-center gap-2';
+        box.replaceChildren(copy);
+        box.scrollTop = top;
       }
+      function sendSlowZoom(win) { win.postMessage({ slowZoom }, '*'); }
       function startSlowTiles(n) {
-        const box = slowGrid.querySelector('.slowTiles');
+        const box = slowGrid.querySelector('.slowTiles'), cols = Math.ceil(Math.sqrt(n));
         for (const k in slowResults) delete slowResults[k];
         box.innerHTML = '';
-        box.style.gridTemplateColumns = `repeat(${Math.ceil(Math.sqrt(n))}, 1fr)`;
+        // equal cells that cannot grow past the area, so tiles never overlap
+        box.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+        box.style.gridTemplateRows = `repeat(${Math.ceil(n / cols)}, minmax(0, 1fr))`;
         for (let i = 0; i < n; i++) {
+          const cell = document.createElement('div');
+          cell.style.cssText = 'position:relative;overflow:hidden;min-width:0;min-height:0;border:1px solid #2d3b59;border-radius:6px;background:#0b0f18;';
           const f = document.createElement('iframe');
           f.src = location.href.split('#')[0] + '#slowbot=' + i;
-          f.style.cssText = 'width:100%;height:100%;border:1px solid #2d3b59;border-radius:6px;background:#0b0f18;min-height:0;';
-          box.appendChild(f);
+          f.setAttribute('scrolling', 'no');
+          // the 1px + min-size pair stops iOS from stretching the frame to its page height
+          f.style.cssText = 'position:absolute;left:0;top:0;border:0;width:1px;min-width:100%;height:1px;min-height:100%;';
+          cell.appendChild(f);
+          box.appendChild(cell);
         }
         showSlowTotals();
       }
       function openSlowTest() {
         bench.active = false; autoPlay = false; chkAuto.checked = false;
+        const btn = 'background:#1e2638;border:1px solid #34405c;border-radius:6px;padding:3px 12px';
         slowGrid = document.createElement('div');
         slowGrid.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#0b0f18;color:#cfe0ff;display:flex;flex-direction:column;gap:6px;padding:8px;font-size:12px;';
-        slowGrid.innerHTML = '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><strong>Slow parallel test</strong><label>Bots <select style="background:#161c2a;border:1px solid #34405c;border-radius:6px;padding:2px 6px"><option>2</option><option selected>4</option><option>6</option><option>9</option></select></label><span class="slowTotals"></span><button style="margin-left:auto;background:#1e2638;border:1px solid #34405c;border-radius:6px;padding:3px 12px">Close</button></div><div class="slowTypes" style="max-height:48px;overflow:auto"></div><div class="slowTiles" style="flex:1;min-height:0;display:grid;gap:6px;grid-auto-rows:1fr"></div>';
+        slowGrid.innerHTML = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><strong>Slow parallel test</strong><label>Bots <select style="background:#161c2a;border:1px solid #34405c;border-radius:6px;padding:2px 6px"><option>2</option><option selected>4</option><option>6</option><option>9</option></select></label><span>Zoom</span><button class="slowZ" style="${btn}">Fit</button><button class="slowZ" style="${btn}">1.8x</button><button class="slowZ" style="${btn}">2.6x</button><span class="slowTotals"></span><button class="slowClose" style="margin-left:auto;${btn}">Close</button></div><div class="slowTiles" style="flex:3 1 0;min-height:0;display:grid;gap:6px"></div><div class="slowStats" style="flex:2 1 0;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;background:#141b29;border:1px solid #2d3b59;border-radius:6px;padding:6px"></div>`;
+        for (const ev of ['touchmove', 'wheel']) slowGrid.addEventListener(ev, e => e.stopPropagation(), { passive: true });
         document.body.appendChild(slowGrid);
         const sel = slowGrid.querySelector('select');
         sel.addEventListener('change', () => startSlowTiles(+sel.value));
-        slowGrid.querySelector('button').addEventListener('click', () => { slowGrid.remove(); slowGrid = null; });
+        const zooms = [...slowGrid.querySelectorAll('.slowZ')];
+        const markZoom = () => zooms.forEach((b, i) => { b.style.background = i === slowZoom ? '#3b6ef5' : '#1e2638'; });
+        zooms.forEach((b, i) => b.addEventListener('click', () => { slowZoom = i; markZoom(); slowGrid.querySelectorAll('iframe').forEach(f => sendSlowZoom(f.contentWindow)); }));
+        markZoom();
+        slowGrid.querySelector('.slowClose').addEventListener('click', () => { slowGrid.remove(); slowGrid = null; });
         startSlowTiles(+sel.value);
       }
       document.getElementById('btnSlowTest').addEventListener('click', e => { e.currentTarget.blur(); openSlowTest(); });
       window.addEventListener('message', e => {
         const d = e.data;
-        if (!slowGrid || !d || d.slowBot === undefined || ![...slowGrid.querySelectorAll('iframe')].some(f => f.contentWindow === e.source)) return;
-        slowResults[d.slowBot] = d;
+        if (!d) return;
+        if (slowBot) { if (e.source === parent && d.slowZoom !== undefined) zoomIdx = d.slowZoom; return; }
+        if (!slowGrid || d.slowBot === undefined || ![...slowGrid.querySelectorAll('iframe')].some(f => f.contentWindow === e.source)) return;
+        if (d.ready) { sendSlowZoom(e.source); return; }
+        slowResults[d.slowBot] = d.bench;
         showSlowTotals();
       });
 
       applyLang();
       if (slowBot) { // a tile: go straight into the test and show only the game view
+        zoomIdx = 0;
         closeMainMenu();
         btnAutoTest.click();
         const view = document.getElementById('gameCanvas');
         document.body.appendChild(view);
         view.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;object-fit:contain;background:#0b0f18;z-index:9999;pointer-events:none;';
+        const only = document.createElement('style'); // nothing else on the page, so the frame has nothing to scroll or stretch to
+        only.textContent = 'html,body{margin:0!important;padding:0!important;overflow:hidden!important;height:100%!important;min-height:0!important}body>*:not(#gameCanvas){display:none!important}';
+        document.head.appendChild(only);
+        parent.postMessage({ slowBot: location.hash.split('=')[1], ready: true }, '*');
       }
       requestAnimationFrame(loop);
     })();
